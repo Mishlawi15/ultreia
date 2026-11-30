@@ -1,0 +1,1785 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Ultreia — Caminho Português & Pousadas de Juventude</title>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            camino: {
+              navy: '#172E4D',
+              blue: '#1E3A5F',
+              blueLight: '#2B5182',
+              gold: '#EAB308',
+              goldSoft: '#FEF9C3',
+              cream: '#F9F8F4',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Leaflet.js CSS & JS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #E2E8F0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    .leaflet-container {
+      font-family: 'Inter', sans-serif !important;
+      z-index: 10;
+    }
+
+    /* Pulsing pilgrim marker */
+    .pilgrim-pulse {
+      width: 14px;
+      height: 14px;
+      border-radius: 9999px;
+      background: #EAB308;
+      border: 2.5px solid #FFFFFF;
+      box-shadow: 0 0 0 0 rgba(234, 179, 8, 0.75);
+      animation: pulse-gold 2s infinite;
+    }
+    @keyframes pulse-gold {
+      0% { box-shadow: 0 0 0 0 rgba(234, 179, 8, 0.75); }
+      70% { box-shadow: 0 0 0 11px rgba(234, 179, 8, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(234, 179, 8, 0); }
+    }
+
+    /* Stage distance pill marker on Leaflet */
+    .stage-label-pill {
+      background: #1E3A5F;
+      color: #FFFFFF;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 9999px;
+      border: 1.5px solid #EAB308;
+      white-space: nowrap;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.25);
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.22s ease-out forwards;
+    }
+
+    @keyframes slideUp {
+      from { transform: translateY(100%); }
+      to { transform: translateY(0); }
+    }
+    .animate-slide-up {
+      animation: slideUp 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex justify-center bg-slate-200/85 text-slate-800">
+
+  <!-- Mobile App Shell -->
+  <div id="app-shell" class="w-full max-w-[480px] min-h-screen bg-camino-cream shadow-2xl flex flex-col relative overflow-x-hidden">
+
+    <!-- ========================================== -->
+    <!-- TOP STICKY HEADER                          -->
+    <!-- ========================================== -->
+    <header class="sticky top-0 z-30 bg-camino-navy text-white px-4 pt-3.5 pb-3 shadow-md">
+      <div class="flex items-center justify-between gap-2">
+        <!-- Brand Logo with Scallop Shell -->
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center shadow-inner">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#EAB308" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="Vieira Ultreia">
+              <path d="M12 20c-4.5 0-8.5-3.2-9.5-7.8-.2-.9.4-1.8 1.3-2L12 8l8.2 2.2c.9.2 1.5 1.1 1.3 2C20.5 16.8 16.5 20 12 20z" fill="rgba(234,179,8,0.2)"/>
+              <path d="M12 20V5"/>
+              <path d="M12 20L7 6.5"/>
+              <path d="M12 20l5-13.5"/>
+              <path d="M12 20L4 10"/>
+              <path d="M12 20l8-10"/>
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-lg font-extrabold tracking-tight leading-none">Ultreia</h1>
+            <p class="text-[11px] text-blue-200/90 font-medium mt-0.5">Camino & Pousadas PT</p>
+          </div>
+        </div>
+
+        <!-- Language Switcher -->
+        <div class="flex items-center bg-white/10 rounded-full p-0.5 border border-white/15">
+          <button onclick="setLanguage('pt')" id="lang-pt" class="lang-btn px-2.5 py-1 text-xs font-bold rounded-full transition-all bg-camino-gold text-camino-navy shadow-sm">PT</button>
+          <button onclick="setLanguage('en')" id="lang-en" class="lang-btn px-2.5 py-1 text-xs font-bold rounded-full transition-all text-blue-100 hover:text-white">EN</button>
+          <button onclick="setLanguage('es')" id="lang-es" class="lang-btn px-2.5 py-1 text-xs font-bold rounded-full transition-all text-blue-100 hover:text-white">ES</button>
+        </div>
+      </div>
+
+      <!-- Active Route Indicator Bar -->
+      <button onclick="switchTab('mapa')" class="mt-2.5 w-full flex items-center justify-between bg-white/10 hover:bg-white/15 rounded-xl px-3 py-1.5 border border-white/10 transition-colors text-left">
+        <div class="flex items-center gap-2 text-xs font-semibold text-white min-w-0">
+          <span class="w-2 h-2 rounded-full bg-camino-gold animate-pulse shrink-0"></span>
+          <span id="header-route-name" class="truncate">Desde Ponte de Lima → Santiago</span>
+        </div>
+        <span id="header-route-meta" class="text-[11px] text-amber-200 font-semibold shrink-0 ml-2">155 km • 6 etapas</span>
+      </button>
+    </header>
+
+    <!-- Toast Container -->
+    <div id="toast-container" class="fixed top-28 left-1/2 -translate-x-1/2 z-50 w-[90%] max-w-[440px] pointer-events-none flex flex-col gap-2"></div>
+
+    <!-- ========================================== -->
+    <!-- MAIN SCROLLABLE CONTENT                    -->
+    <!-- ========================================== -->
+    <main class="flex-1 pb-24">
+
+      <!-- ========================================== -->
+      <!-- TAB 1: MAPA (Routes & 44 Pousadas PT)      -->
+      <!-- ========================================== -->
+      <section id="tab-mapa" class="tab-section p-3.5 space-y-3.5 animate-fade-in">
+
+        <!-- Sleek Route / Mode Switcher -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between px-0.5">
+            <span data-i18n="chooseRouteLabel" class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Trajeto / Modo de Mapa</span>
+            <span id="visible-count-badge" class="text-[11px] font-semibold text-camino-blue bg-blue-50 px-2 py-0.5 rounded-full border border-blue-100">12 locais</span>
+          </div>
+          <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1" id="route-switcher">
+            <button onclick="setRouteMode('ponte_de_lima')" data-route="ponte_de_lima" class="route-btn shrink-0 px-3.5 py-2 rounded-xl text-xs font-bold transition-all bg-camino-blue text-white shadow-sm flex items-center gap-1.5">
+              <span>🐚</span><span data-i18n="routePL">Desde Ponte de Lima</span>
+            </button>
+            <button onclick="setRouteMode('central')" data-route="central" class="route-btn shrink-0 px-3.5 py-2 rounded-xl text-xs font-bold transition-all bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 flex items-center gap-1.5">
+              <span>🧭</span><span data-i18n="routeCentral">Caminho Central</span>
+            </button>
+            <button onclick="setRouteMode('costa')" data-route="costa" class="route-btn shrink-0 px-3.5 py-2 rounded-xl text-xs font-bold transition-all bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 flex items-center gap-1.5">
+              <span>🌊</span><span data-i18n="routeCosta">Caminho da Costa</span>
+            </button>
+            <button onclick="setRouteMode('pousadas_pt')" data-route="pousadas_pt" class="route-btn shrink-0 px-3.5 py-2 rounded-xl text-xs font-bold transition-all bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 flex items-center gap-1.5">
+              <span>🏠</span><span data-i18n="routePousadas">Rede Pousadas PT</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Region Filter Chips (Shown in Rede Nacional Pousadas PT mode) -->
+        <div id="region-filters-wrap" class="hidden flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          <button onclick="setRegionFilter('Todas')" data-region="Todas" class="region-chip shrink-0 px-3 py-1.5 rounded-full text-[11px] font-bold bg-camino-gold text-camino-navy shadow-xs">Todas (44)</button>
+          <button onclick="setRegionFilter('No Caminho')" data-region="No Caminho" class="region-chip shrink-0 px-3 py-1.5 rounded-full text-[11px] font-semibold bg-white text-slate-600 border border-slate-200">🐚 No Caminho</button>
+          <button onclick="setRegionFilter('Norte')" data-region="Norte" class="region-chip shrink-0 px-3 py-1.5 rounded-full text-[11px] font-semibold bg-white text-slate-600 border border-slate-200">Norte</button>
+          <button onclick="setRegionFilter('Centro')" data-region="Centro" class="region-chip shrink-0 px-3 py-1.5 rounded-full text-[11px] font-semibold bg-white text-slate-600 border border-slate-200">Centro</button>
+          <button onclick="setRegionFilter('Lisboa')" data-region="Lisboa" class="region-chip shrink-0 px-3 py-1.5 rounded-full text-[11px] font-semibold bg-white text-slate-600 border border-slate-200">Lisboa & Oeste</button>
+          <button onclick="setRegionFilter('Alentejo')" data-region="Alentejo" class="region-chip shrink-0 px-3 py-1.5 rounded-full text-[11px] font-semibold bg-white text-slate-600 border border-slate-200">Alentejo</button>
+          <button onclick="setRegionFilter('Algarve')" data-region="Algarve" class="region-chip shrink-0 px-3 py-1.5 rounded-full text-[11px] font-semibold bg-white text-slate-600 border border-slate-200">Algarve</button>
+        </div>
+
+        <!-- Map Card -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200/90 overflow-hidden">
+          <div class="px-3.5 py-2.5 border-b border-slate-100 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <h2 id="map-card-title" class="text-sm font-bold text-camino-navy truncate">Ponte de Lima → Santiago</h2>
+              <p id="map-card-sub" class="text-[11px] text-slate-500 truncate">Toca num marcador para ver camas e fazer check-in</p>
+            </div>
+            <!-- Toggle All Pousadas overlay when in a Camino Route -->
+            <label id="pousadas-toggle-wrap" class="flex items-center gap-1.5 shrink-0 bg-slate-50 px-2.5 py-1 rounded-xl border border-slate-200 cursor-pointer">
+              <input type="checkbox" id="toggle-all-pousadas" onchange="renderMapData()" class="accent-camino-blue w-3.5 h-3.5 rounded" />
+              <span data-i18n="showAllPousadas" class="text-[10px] font-bold text-slate-600">Todas Pousadas</span>
+            </label>
+          </div>
+
+          <div id="camino-map" class="w-full h-[335px] bg-slate-100"></div>
+
+          <!-- Legend -->
+          <div class="px-3.5 py-2 bg-slate-50 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[10px] font-semibold text-slate-600">
+            <div class="flex flex-wrap items-center gap-2.5">
+              <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> <span data-i18n="statusAvailable">Vagas</span></span>
+              <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> <span data-i18n="statusAlmost">Poucas camas</span></span>
+              <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span> <span data-i18n="statusFull">Lotada</span></span>
+              <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-camino-gold border border-slate-400"></span> <span data-i18n="legendPilgrim">Peregrino</span></span>
+            </div>
+            <span class="text-camino-blue font-bold">HI / Movijovem</span>
+          </div>
+        </div>
+
+        <!-- Filtered Locations List -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200/90 p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h3 id="list-section-title" class="text-xs font-bold uppercase tracking-wider text-slate-500">Albergues & Pousadas no Trajeto</h3>
+            <span data-i18n="tapToCheckin" class="text-[10px] font-semibold text-amber-600">Toca para Check-in</span>
+          </div>
+          <div id="locations-list" class="space-y-2 max-h-[340px] overflow-y-auto pr-0.5">
+            <!-- Dynamically populated -->
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================== -->
+      <!-- TAB 2: MURAL (Social Feed + AI Translate)  -->
+      <!-- ========================================== -->
+      <section id="tab-mural" class="tab-section hidden p-3.5 space-y-3.5 animate-fade-in">
+        <!-- Route vs All toggle + Categories -->
+        <div class="flex items-center justify-between gap-2 bg-white p-2 rounded-2xl border border-slate-200/80 shadow-2xs">
+          <div class="flex items-center gap-1.5">
+            <button onclick="setFeedScope('all')" id="scope-all" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-camino-blue text-white transition-all" data-i18n="scopeAll">Todo o Caminho</button>
+            <button onclick="setFeedScope('route')" id="scope-route" class="px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition-all" data-i18n="scopeRoute">Rota Atual</button>
+          </div>
+          <span class="text-[11px] font-semibold text-slate-400 pr-1.5" id="feed-count">5 posts</span>
+        </div>
+
+        <!-- Category Filter Chips -->
+        <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+          <button onclick="filterFeed('all')" data-filter="all" class="filter-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold bg-camino-navy text-white shadow-xs transition-all" data-i18n="filterAll">Todos</button>
+          <button onclick="filterFeed('alertas')" data-filter="alertas" class="filter-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-slate-600 border border-slate-200 transition-all" data-i18n="filterAlerts">Alertas</button>
+          <button onclick="filterFeed('albergues')" data-filter="albergues" class="filter-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-slate-600 border border-slate-200 transition-all" data-i18n="filterAlbergues">Albergues</button>
+          <button onclick="filterFeed('convivio')" data-filter="convivio" class="filter-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-slate-600 border border-slate-200 transition-all" data-i18n="filterSocial">Convívio</button>
+          <button onclick="filterFeed('fotos')" data-filter="fotos" class="filter-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-slate-600 border border-slate-200 transition-all" data-i18n="filterPhotos">Fotos</button>
+        </div>
+
+        <!-- Feed Posts -->
+        <div id="feed-container" class="space-y-3.5">
+          <!-- Populated dynamically -->
+        </div>
+      </section>
+
+      <!-- ========================================== -->
+      <!-- TAB 3: CHAT (Nearby Pilgrims + AI Reply)   -->
+      <!-- ========================================== -->
+      <section id="tab-chat" class="tab-section hidden p-3.5 animate-fade-in">
+        <!-- Pilgrim List View -->
+        <div id="chat-list-view" class="space-y-3.5">
+          <div class="px-0.5">
+            <h2 data-i18n="nearbyTitle" class="text-base font-bold text-camino-navy">Peregrinos perto de ti hoje</h2>
+            <p data-i18n="nearbySubtitle" class="text-xs text-slate-500">Conversa em qualquer língua com tradução AI automática</p>
+          </div>
+          <div id="pilgrims-list" class="space-y-2.5">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+
+        <!-- Chat Thread View -->
+        <div id="chat-thread-view" class="hidden flex flex-col h-[calc(100vh-195px)] bg-white rounded-2xl shadow-sm border border-slate-200/90 overflow-hidden">
+          <div class="px-3 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <button onclick="closeChatThread()" class="p-1.5 rounded-lg hover:bg-slate-200/70 text-slate-600">
+                <i data-lucide="arrow-left" class="w-4 h-4"></i>
+              </button>
+              <div id="chat-header-avatar" class="w-9 h-9 rounded-full bg-camino-blue text-white flex items-center justify-center font-bold text-xs shrink-0"></div>
+              <div class="min-w-0">
+                <h3 id="chat-header-name" class="text-sm font-bold text-slate-800 truncate"></h3>
+                <p id="chat-header-meta" class="text-[11px] text-slate-500 truncate"></p>
+              </div>
+            </div>
+            <label class="flex items-center gap-1.5 cursor-pointer shrink-0 bg-white px-2.5 py-1.5 rounded-xl border border-slate-200">
+              <input type="checkbox" id="chat-auto-translate" checked class="accent-camino-blue w-3.5 h-3.5 rounded" />
+              <span data-i18n="autoTranslateShort" class="text-[11px] font-bold text-camino-blue">Traduzir AI</span>
+            </label>
+          </div>
+
+          <div id="chat-messages" class="flex-1 overflow-y-auto p-3.5 space-y-3 bg-slate-50/50"></div>
+
+          <form onsubmit="sendPilgrimMessage(event)" class="p-2.5 bg-white border-t border-slate-200 flex items-center gap-2">
+            <input type="text" id="chat-input" data-i18n-placeholder="chatPlaceholder" placeholder="Escreve uma mensagem..." class="flex-1 bg-slate-100 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-camino-blue/25" autocomplete="off" />
+            <button type="submit" class="w-10 h-10 rounded-xl bg-camino-blue hover:bg-camino-blueLight text-white flex items-center justify-center shrink-0 transition-all active:scale-95">
+              <i data-lucide="send" class="w-4 h-4"></i>
+            </button>
+          </form>
+        </div>
+      </section>
+
+      <!-- ========================================== -->
+      <!-- TAB 4: GUIA AI (Route & Pousadas Expert)   -->
+      <!-- ========================================== -->
+      <section id="tab-guia" class="tab-section hidden p-3.5 animate-fade-in">
+        <div class="flex flex-col h-[calc(100vh-195px)] bg-white rounded-2xl shadow-sm border border-slate-200/90 overflow-hidden">
+          <div class="px-4 py-3 bg-gradient-to-r from-camino-navy to-camino-blueLight text-white flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+              <i data-lucide="sparkles" class="w-5 h-5 text-camino-gold"></i>
+            </div>
+            <div class="min-w-0">
+              <h2 data-i18n="guideTitle" class="text-sm font-bold leading-tight">Guia AI do Peregrino</h2>
+              <p id="guide-context-sub" class="text-[11px] text-blue-100 truncate">Especialista no Caminho Português & 44 Pousadas PT</p>
+            </div>
+          </div>
+
+          <!-- Quick Prompts -->
+          <div class="px-3 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center gap-2 overflow-x-auto no-scrollbar" id="guide-quick-chips"></div>
+
+          <!-- Messages -->
+          <div id="guide-messages" class="flex-1 overflow-y-auto p-3.5 space-y-3 bg-slate-50/40"></div>
+
+          <!-- Input -->
+          <form onsubmit="sendGuideMessage(event)" class="p-2.5 bg-white border-t border-slate-200 flex items-center gap-2">
+            <input type="text" id="guide-input" data-i18n-placeholder="guidePlaceholder" placeholder="Pergunta sobre etapas, Pousadas PT, comida..." class="flex-1 bg-slate-100 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-camino-blue/25" autocomplete="off" />
+            <button type="submit" class="w-10 h-10 rounded-xl bg-camino-gold hover:bg-amber-400 text-camino-navy flex items-center justify-center shrink-0 transition-all active:scale-95 shadow-sm">
+              <i data-lucide="send" class="w-4 h-4"></i>
+            </button>
+          </form>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Floating Action Button (Mural Tab) -->
+    <button id="fab-new-post" onclick="openNewPostModal()" class="hidden fixed bottom-20 right-4 sm:right-[calc(50%-224px)] z-30 p-3.5 rounded-2xl bg-camino-gold hover:bg-amber-400 text-camino-navy shadow-lg shadow-amber-500/30 transition-all active:scale-95 flex items-center justify-center" aria-label="Nova publicação">
+      <i data-lucide="plus" class="w-6 h-6 stroke-[2.5]"></i>
+    </button>
+
+    <!-- ========================================== -->
+    <!-- BOTTOM NAVIGATION BAR                      -->
+    <!-- ========================================== -->
+    <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[480px] bg-white/95 backdrop-blur-md border-t border-slate-200 px-2 py-2 z-30 flex items-center justify-around shadow-[0_-4px_20px_rgba(15,23,42,0.06)]">
+      <button onclick="switchTab('mapa')" id="nav-mapa" class="nav-btn flex flex-col items-center gap-1 px-3 py-1 rounded-xl text-camino-navy transition-all">
+        <i data-lucide="map" class="w-5 h-5"></i>
+        <span data-i18n="navMap" class="text-[11px] font-bold">Mapa</span>
+      </button>
+      <button onclick="switchTab('mural')" id="nav-mural" class="nav-btn flex flex-col items-center gap-1 px-3 py-1 rounded-xl text-slate-400 hover:text-slate-600 transition-all">
+        <i data-lucide="newspaper" class="w-5 h-5"></i>
+        <span data-i18n="navFeed" class="text-[11px] font-semibold">Mural</span>
+      </button>
+      <button onclick="switchTab('chat')" id="nav-chat" class="nav-btn flex flex-col items-center gap-1 px-3 py-1 rounded-xl text-slate-400 hover:text-slate-600 transition-all relative">
+        <i data-lucide="message-circle" class="w-5 h-5"></i>
+        <span class="w-2 h-2 rounded-full bg-camino-gold absolute top-1 right-3"></span>
+        <span data-i18n="navChat" class="text-[11px] font-semibold">Chat</span>
+      </button>
+      <button onclick="switchTab('guia')" id="nav-guia" class="nav-btn flex flex-col items-center gap-1 px-3 py-1 rounded-xl text-slate-400 hover:text-slate-600 transition-all">
+        <i data-lucide="sparkles" class="w-5 h-5"></i>
+        <span data-i18n="navGuide" class="text-[11px] font-semibold">Guia AI</span>
+      </button>
+    </nav>
+
+    <!-- ========================================== -->
+    <!-- BOTTOM SHEET: POUSADA / ALBERGUE DETAILS   -->
+    <!-- ========================================== -->
+    <div id="location-sheet-backdrop" onclick="closeLocationSheet()" class="hidden fixed inset-0 z-40 bg-slate-900/45 backdrop-blur-[1px]"></div>
+    <div id="location-sheet" class="hidden fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[480px] z-50 bg-white rounded-t-3xl shadow-2xl border-t border-slate-200 p-5 space-y-4 animate-slide-up">
+      <div class="w-10 h-1.5 bg-slate-200 rounded-full mx-auto -mt-1"></div>
+
+      <div class="flex items-start justify-between gap-3">
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-1.5 mb-1">
+            <span id="sheet-type-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-camino-blue border border-blue-200">Pousada de Juventude</span>
+            <span id="sheet-camino-badge" class="hidden px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">🐚 No Caminho</span>
+          </div>
+          <h3 id="sheet-name" class="text-base font-extrabold text-camino-navy leading-snug">Pousada de Juventude de Ponte de Lima</h3>
+          <p id="sheet-meta" class="text-xs text-slate-500 mt-0.5">Norte • ~16€–22€/noite</p>
+        </div>
+        <button onclick="closeLocationSheet()" class="p-1.5 rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 shrink-0">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Current Live Status & Details -->
+      <div class="bg-slate-50 rounded-2xl p-3.5 border border-slate-100 flex items-center justify-between gap-2">
+        <div>
+          <span data-i18n="liveStatusLabel" class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Estado Comunitário Atual</span>
+          <span id="sheet-status-pill" class="inline-block mt-1 px-2.5 py-0.5 rounded-full text-xs font-bold border bg-emerald-50 text-emerald-700 border-emerald-200">Vagas disponíveis</span>
+        </div>
+        <div class="text-right">
+          <span data-i18n="priceApprox" class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Preço aprox.</span>
+          <span id="sheet-price" class="text-sm font-extrabold text-camino-navy">16€ – 22€</span>
+        </div>
+      </div>
+
+      <p id="sheet-note" class="text-xs text-slate-600 leading-relaxed"></p>
+
+      <!-- Live Check-in / Update Occupancy -->
+      <div class="pt-2 border-t border-slate-100 space-y-2.5">
+        <label data-i18n="updateOccupancyLabel" class="block text-xs font-bold text-camino-navy">Fazer Check-in / Atualizar Lotação</label>
+        <div class="grid grid-cols-3 gap-2">
+          <button type="button" onclick="selectSheetStatus('available')" data-sheet-status="available" class="sheet-status-btn py-2 px-2 rounded-xl text-[11px] font-bold border border-emerald-200 bg-emerald-50 text-emerald-700 transition-all">Vagas</button>
+          <button type="button" onclick="selectSheetStatus('almost')" data-sheet-status="almost" class="sheet-status-btn py-2 px-2 rounded-xl text-[11px] font-bold border border-slate-200 bg-white text-slate-600 transition-all">Poucas camas</button>
+          <button type="button" onclick="selectSheetStatus('full')" data-sheet-status="full" class="sheet-status-btn py-2 px-2 rounded-xl text-[11px] font-bold border border-slate-200 bg-white text-slate-600 transition-all">Lotada</button>
+        </div>
+        <button onclick="confirmSheetCheckin()" class="w-full py-3 rounded-xl bg-camino-navy hover:bg-camino-blueLight text-white font-bold text-sm transition-all flex items-center justify-center gap-2 shadow-sm active:scale-[0.99]">
+          <i data-lucide="check-circle-2" class="w-4 h-4 text-camino-gold"></i>
+          <span data-i18n="confirmCheckinBtn">Confirmar Check-in & Atualizar Mapa</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL: NEW POST                            -->
+    <!-- ========================================== -->
+    <div id="new-post-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div class="w-full max-w-[460px] bg-white rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl space-y-3.5 animate-fade-in">
+        <div class="flex items-center justify-between">
+          <h3 data-i18n="newPostTitle" class="text-base font-bold text-camino-navy">Publicar no Mural</h3>
+          <button onclick="closeNewPostModal()" class="p-1.5 rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <form onsubmit="submitNewPost(event)" class="space-y-3">
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label data-i18n="categoryLabel" class="block text-xs font-semibold text-slate-600 mb-1">Categoria</label>
+              <select id="post-category" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-camino-blue/20">
+                <option value="convivio">Convívio</option>
+                <option value="alertas">Alertas</option>
+                <option value="albergues">Albergues</option>
+                <option value="fotos">Fotos</option>
+              </select>
+            </div>
+            <div>
+              <label data-i18n="locationTagLabel" class="block text-xs font-semibold text-slate-600 mb-1">Local / Etapa</label>
+              <select id="post-location" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-camino-blue/20">
+                <option value="Ponte de Lima">Ponte de Lima</option>
+                <option value="Rubiães">Rubiães</option>
+                <option value="Valença">Valença</option>
+                <option value="Porto">Porto</option>
+                <option value="Viana do Castelo">Viana do Castelo</option>
+                <option value="Tui">Tui</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label data-i18n="messageLabel" class="block text-xs font-semibold text-slate-600 mb-1">Mensagem</label>
+            <textarea id="post-text" rows="3" required data-i18n-placeholder="postPlaceholder" placeholder="Partilha uma dica, alerta ou convite com outros peregrinos..." class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-camino-blue/20 resize-none"></textarea>
+          </div>
+
+          <div>
+            <label data-i18n="photoOptional" class="block text-xs font-semibold text-slate-600 mb-1">Foto (opcional)</label>
+            <input type="file" id="post-image-input" accept="image/*" onchange="previewPostImage(event)" class="block w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-camino-blue hover:file:bg-blue-100" />
+            <div id="post-image-preview-wrap" class="hidden mt-2 relative rounded-xl overflow-hidden border border-slate-200">
+              <img id="post-image-preview" src="" alt="Preview" class="w-full h-36 object-cover" />
+              <button type="button" onclick="clearPostImage()" class="absolute top-2 right-2 bg-slate-900/70 text-white p-1 rounded-full">
+                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+
+          <button type="submit" class="w-full py-3 rounded-xl bg-camino-navy hover:bg-camino-blueLight text-white font-bold text-sm transition-all shadow-sm">
+            <span data-i18n="publishBtn">Publicar agora</span>
+          </button>
+        </form>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ========================================== -->
+  <!-- APPLICATION LOGIC, 44 POUSADAS & AI ENGINE -->
+  <!-- ========================================== -->
+  <script>
+    // =========================================================================
+    // 1. GEMINI AI ENGINE (NO API KEY PROMPT + INTELLIGENT LOCAL FALLBACK)
+    // =========================================================================
+    const apiKey = ""; // Runtime-injected automatically; never prompts the user
+    const GEMINI_ENDPOINT = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+    async function callGeminiWithFallback(userPrompt, systemInstruction, fallbackFn) {
+      const payload = {
+        contents: [{ parts: [{ text: userPrompt }] }]
+      };
+      if (systemInstruction) {
+        payload.systemInstruction = { parts: [{ text: systemInstruction }] };
+      }
+
+      const maxRetries = 2;
+      let delay = 800;
+
+      for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        try {
+          const response = await fetch(GEMINI_ENDPOINT, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+
+          if (!response.ok) {
+            if (attempt < maxRetries && (response.status === 429 || response.status >= 500)) {
+              await new Promise(r => setTimeout(r, delay));
+              delay *= 2;
+              continue;
+            }
+            // Silently fall back to intelligent local engine — never show API key error
+            return fallbackFn();
+          }
+
+          const data = await response.json();
+          const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (text && text.trim()) return text.trim();
+          return fallbackFn();
+        } catch (err) {
+          if (attempt < maxRetries) {
+            await new Promise(r => setTimeout(r, delay));
+            delay *= 2;
+          } else {
+            return fallbackFn();
+          }
+        }
+      }
+      return fallbackFn();
+    }
+
+    // =========================================================================
+    // 2. INTERNATIONALIZATION (PT / EN / ES)
+    // =========================================================================
+    let currentLang = 'pt';
+
+    const i18n = {
+      pt: {
+        navMap: 'Mapa', navFeed: 'Mural', navChat: 'Chat', navGuide: 'Guia AI',
+        chooseRouteLabel: 'Trajeto / Modo de Mapa',
+        routePL: 'Desde Ponte de Lima', routeCentral: 'Caminho Central', routeCosta: 'Caminho da Costa', routePousadas: 'Rede Pousadas PT',
+        showAllPousadas: 'Todas Pousadas',
+        statusAvailable: 'Vagas disponíveis', statusAlmost: 'Poucas camas', statusFull: 'Lotada',
+        legendPilgrim: 'Peregrino', tapToCheckin: 'Toca para Check-in',
+        liveStatusLabel: 'Estado Comunitário Atual', priceApprox: 'Preço aprox.',
+        updateOccupancyLabel: 'Fazer Check-in / Atualizar Lotação',
+        confirmCheckinBtn: 'Confirmar Check-in & Atualizar Mapa',
+        scopeAll: 'Todo o Caminho', scopeRoute: 'Rota Atual',
+        filterAll: 'Todos', filterAlerts: 'Alertas', filterAlbergues: 'Albergues', filterSocial: 'Convívio', filterPhotos: 'Fotos',
+        translateBtn: 'Traduzir com AI', translating: 'A traduzir...', translatedLabel: 'Traduzido por AI',
+        commentPlaceholder: 'Escreve um comentário...',
+        nearbyTitle: 'Peregrinos perto de ti hoje', nearbySubtitle: 'Conversa em qualquer língua com tradução AI automática',
+        autoTranslateShort: 'Traduzir AI', chatPlaceholder: 'Escreve uma mensagem...',
+        guideTitle: 'Guia AI do Peregrino', guidePlaceholder: 'Pergunta sobre etapas, Pousadas PT, comida...',
+        guideGreeting: 'Buen Camino! Sou o Guia AI da Ultreia. Conheço todas as etapas desde Ponte de Lima até Santiago, o Caminho Central, o Caminho da Costa e as 44 Pousadas de Juventude em Portugal. Em que posso ajudar hoje?',
+        quickQuestions: [
+          'Subida da Labruja: dicas',
+          'Pousadas no Caminho da Costa',
+          'Onde comer em Ponte de Lima',
+          'Como ir de Ponte de Lima a Rubiães'
+        ],
+        newPostTitle: 'Publicar no Mural', categoryLabel: 'Categoria', locationTagLabel: 'Local / Etapa',
+        messageLabel: 'Mensagem', postPlaceholder: 'Partilha uma dica, alerta ou convite...',
+        photoOptional: 'Foto (opcional)', publishBtn: 'Publicar agora',
+        toastCheckin: 'Check-in confirmado! Lotação atualizada no mapa.',
+        toastPosted: 'Publicação adicionada ao mural!',
+        langName: 'Português'
+      },
+      en: {
+        navMap: 'Map', navFeed: 'Feed', navChat: 'Chat', navGuide: 'AI Guide',
+        chooseRouteLabel: 'Route / Map Mode',
+        routePL: 'From Ponte de Lima', routeCentral: 'Central Way', routeCosta: 'Coastal Way', routePousadas: 'Portugal Hostels',
+        showAllPousadas: 'All Hostels',
+        statusAvailable: 'Beds available', statusAlmost: 'Few beds left', statusFull: 'Full',
+        legendPilgrim: 'Pilgrim', tapToCheckin: 'Tap to Check-in',
+        liveStatusLabel: 'Live Community Status', priceApprox: 'Approx. price',
+        updateOccupancyLabel: 'Check-in / Update Bed Status',
+        confirmCheckinBtn: 'Confirm Check-in & Update Map',
+        scopeAll: 'All Camino', scopeRoute: 'Current Route',
+        filterAll: 'All', filterAlerts: 'Alerts', filterAlbergues: 'Albergues', filterSocial: 'Social', filterPhotos: 'Photos',
+        translateBtn: 'Translate with AI', translating: 'Translating...', translatedLabel: 'AI Translated',
+        commentPlaceholder: 'Write a comment...',
+        nearbyTitle: 'Pilgrims near you today', nearbySubtitle: 'Chat in any language with automatic AI translation',
+        autoTranslateShort: 'AI Translate', chatPlaceholder: 'Type a message...',
+        guideTitle: 'AI Pilgrim Guide', guidePlaceholder: 'Ask about stages, Youth Hostels, food...',
+        guideGreeting: 'Buen Camino! I am the Ultreia AI Guide. I know every stage from Ponte de Lima to Santiago, the Central & Coastal Ways, and all 44 Pousadas de Juventude across Portugal. How can I help you today?',
+        quickQuestions: [
+          'Labruja climb: tips',
+          'Hostels on the Coastal Way',
+          'Where to eat in Ponte de Lima',
+          'Ponte de Lima to Rubiães stage'
+        ],
+        newPostTitle: 'New Feed Post', categoryLabel: 'Category', locationTagLabel: 'Location / Stage',
+        messageLabel: 'Message', postPlaceholder: 'Share a tip, alert, or dinner invite...',
+        photoOptional: 'Photo (optional)', publishBtn: 'Publish now',
+        toastCheckin: 'Check-in confirmed! Bed status updated on the map.',
+        toastPosted: 'Post added to the feed!',
+        langName: 'English'
+      },
+      es: {
+        navMap: 'Mapa', navFeed: 'Muro', navChat: 'Chat', navGuide: 'Guía AI',
+        chooseRouteLabel: 'Ruta / Modo de Mapa',
+        routePL: 'Desde Ponte de Lima', routeCentral: 'Camino Central', routeCosta: 'Camino de la Costa', routePousadas: 'Red Pousadas PT',
+        showAllPousadas: 'Todas Pousadas',
+        statusAvailable: 'Plazas libres', statusAlmost: 'Pocas camas', statusFull: 'Completa',
+        legendPilgrim: 'Peregrino', tapToCheckin: 'Toca para Check-in',
+        liveStatusLabel: 'Estado Comunitario Actual', priceApprox: 'Precio aprox.',
+        updateOccupancyLabel: 'Hacer Check-in / Actualizar Plazas',
+        confirmCheckinBtn: 'Confirmar Check-in y Actualizar Mapa',
+        scopeAll: 'Todo el Camino', scopeRoute: 'Ruta Actual',
+        filterAll: 'Todos', filterAlerts: 'Alertas', filterAlbergues: 'Albergues', filterSocial: 'Social', filterPhotos: 'Fotos',
+        translateBtn: 'Traducir con AI', translating: 'Traduciendo...', translatedLabel: 'Traducido por AI',
+        commentPlaceholder: 'Escribe un comentario...',
+        nearbyTitle: 'Peregrinos cerca de ti hoy', nearbySubtitle: 'Chatea en cualquier idioma con traducción AI automática',
+        autoTranslateShort: 'Traducir AI', chatPlaceholder: 'Escribe un mensaje...',
+        guideTitle: 'Guía AI del Peregrino', guidePlaceholder: 'Pregunta sobre etapas, Pousadas PT, comida...',
+        guideGreeting: '¡Buen Camino! Soy el Guía AI de Ultreia. Conozco las etapas desde Ponte de Lima a Santiago, el Camino Central, la Costa y las 44 Pousadas de Juventude de Portugal. ¿En qué te ayudo hoy?',
+        quickQuestions: [
+          'Subida de Labruja: consejos',
+          'Pousadas en el Camino de la Costa',
+          'Dónde comer en Ponte de Lima',
+          'Etapa Ponte de Lima a Rubiães'
+        ],
+        newPostTitle: 'Publicar en el Muro', categoryLabel: 'Categoría', locationTagLabel: 'Lugar / Etapa',
+        messageLabel: 'Mensaje', postPlaceholder: 'Comparte un consejo, aviso o plan...',
+        photoOptional: 'Foto (opcional)', publishBtn: 'Publicar ahora',
+        toastCheckin: '¡Check-in confirmado! Mapa actualizado.',
+        toastPosted: '¡Publicación añadida al muro!',
+        langName: 'Español'
+      }
+    };
+
+    function setLanguage(lang) {
+      currentLang = lang;
+      document.querySelectorAll('.lang-btn').forEach(btn => {
+        btn.classList.remove('bg-camino-gold', 'text-camino-navy', 'shadow-sm');
+        btn.classList.add('text-blue-100');
+      });
+      const activeBtn = document.getElementById(`lang-${lang}`);
+      activeBtn.classList.add('bg-camino-gold', 'text-camino-navy', 'shadow-sm');
+      activeBtn.classList.remove('text-blue-100');
+
+      const dict = i18n[lang];
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.getAttribute('data-i18n');
+        if (dict[key]) el.textContent = dict[key];
+      });
+      document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+        const key = el.getAttribute('data-i18n-placeholder');
+        if (dict[key]) el.placeholder = dict[key];
+      });
+
+      renderMapData();
+      renderFeed();
+      renderPilgrimsList();
+      renderGuideQuickChips();
+      if (guideHistory.length === 0) renderGuideMessages();
+    }
+
+    // =========================================================================
+    // 3. COMPLETE DATASET: 44 POUSADAS DE JUVENTUDE (PORTUGAL) + CAMINO ALBERGUES
+    // =========================================================================
+    const pousadasPT = [
+      // NORTE (14)
+      { id: 'pj-ponte-lima', name: 'Pousada de Juventude de Ponte de Lima', lat: 41.7672, lng: -8.5839, region: 'Norte', camino: 'Caminho Central', routes: ['ponte_de_lima', 'central'], price: '16€ – 22€', status: 'available', type: 'pousada', note: 'Localização central, cozinha comunitária, quartos privados e dormitórios. Ponto de partida ideal para a etapa da Labruja.' },
+      { id: 'pj-viana', name: 'Pousada de Juventude de Viana do Castelo', lat: 41.6938, lng: -8.8329, region: 'Norte', camino: 'Caminho da Costa', routes: ['costa'], price: '18€ – 25€', status: 'available', type: 'pousada', note: 'Junto à Praia do Cabedelo e rio Lima, muito procurada por peregrinos do Caminho da Costa.' },
+      { id: 'pj-cerveira', name: 'Pousada de Juventude de Vila Nova de Cerveira', lat: 41.9403, lng: -8.7444, region: 'Norte', camino: 'Caminho da Costa', routes: ['costa'], price: '16€ – 22€', status: 'almost', type: 'pousada', note: 'Na Vila das Artes junto ao rio Minho, excelente paragem antes de atravessar para a Galiza.' },
+      { id: 'pj-melgaco', name: 'Pousada de Juventude de Melgaço', lat: 42.1145, lng: -8.2588, region: 'Norte', camino: null, routes: [], price: '15€ – 20€', status: 'available', type: 'pousada', note: 'Porta do Parque Nacional Peneda-Gerês e terra do Alvarinho.' },
+      { id: 'pj-geres', name: 'Pousada de Juventude do Gerês', lat: 41.7279, lng: -8.1636, region: 'Norte', camino: null, routes: [], price: '17€ – 24€', status: 'almost', type: 'pousada', note: 'No coração do Parque Nacional, ideal para trilhos de montanha e cascatas.' },
+      { id: 'pj-braga', name: 'Pousada de Juventude de Braga', lat: 41.5518, lng: -8.4229, region: 'Norte', camino: 'Variante Braga', routes: ['central'], price: '17€ – 23€', status: 'available', type: 'pousada', note: 'No centro histórico de Braga, perfeita para quem segue a variante da Geira / Braga até Ponte de Lima.' },
+      { id: 'pj-guimaraes', name: 'Pousada de Juventude de Guimarães', lat: 41.4416, lng: -8.2918, region: 'Norte', camino: null, routes: [], price: '17€ – 24€', status: 'available', type: 'pousada', note: 'No centro histórico Património UNESCO, perto do Castelo.' },
+      { id: 'pj-ofir', name: 'Pousada de Juventude de Ofir / Esposende', lat: 41.5150, lng: -8.7825, region: 'Norte', camino: 'Caminho da Costa', routes: ['costa'], price: '16€ – 23€', status: 'available', type: 'pousada', note: 'Rodeada de pinhal e dunas junto ao mar, paragem clássica do Caminho da Costa.' },
+      { id: 'pj-vila-conde', name: 'Pousada de Juventude de Vila do Conde', lat: 41.3517, lng: -8.7429, region: 'Norte', camino: 'Caminho da Costa', routes: ['costa'], price: '16€ – 22€', status: 'almost', type: 'pousada', note: 'Perto da praia e do centro histórico, primeira grande etapa a norte do Porto pela costa.' },
+      { id: 'pj-porto', name: 'Pousada de Juventude do Porto', lat: 41.1520, lng: -8.6596, region: 'Norte', camino: 'Caminho Central / Costa', routes: ['central', 'costa'], price: '20€ – 28€', status: 'almost', type: 'pousada', note: 'Na Foz do Douro com vista para o rio; excelente arranque para o Caminho da Costa ou Central.' },
+      { id: 'pj-espinho', name: 'Pousada de Juventude de Espinho', lat: 41.0072, lng: -8.6413, region: 'Norte', camino: 'Caminho Central', routes: ['central'], price: '16€ – 22€', status: 'available', type: 'pousada', note: 'A poucos passos da praia e estação de comboios, a 1 etapa do Porto.' },
+      { id: 'pj-alijo', name: 'Pousada de Juventude de Alijó', lat: 41.2764, lng: -7.4750, region: 'Norte', camino: null, routes: [], price: '14€ – 19€', status: 'available', type: 'pousada', note: 'No Alto Douro Vinhateiro, ambiente tranquilo e acolhedor.' },
+      { id: 'pj-braganca', name: 'Pousada de Juventude de Bragança', lat: 41.8061, lng: -6.7567, region: 'Norte', camino: null, routes: [], price: '15€ – 20€', status: 'available', type: 'pousada', note: 'Perto da Cidadela e do Parque Natural de Montesinho.' },
+      { id: 'pj-foz-coa', name: 'Pousada de Juventude de Foz Côa', lat: 41.0830, lng: -7.1391, region: 'Norte', camino: null, routes: [], price: '15€ – 21€', status: 'available', type: 'pousada', note: 'Base ideal para visitar o Parque Arqueológico do Vale do Côa.' },
+
+      // CENTRO (13)
+      { id: 'pj-ovar', name: 'Pousada de Juventude de Ovar', lat: 40.8600, lng: -8.6250, region: 'Centro', camino: null, routes: [], price: '15€ – 20€', status: 'available', type: 'pousada', note: 'Perto da Ria de Aveiro e da praia do Furadouro.' },
+      { id: 'pj-aveiro', name: 'Pousada de Juventude de Aveiro', lat: 40.6335, lng: -8.6590, region: 'Centro', camino: null, routes: [], price: '17€ – 24€', status: 'available', type: 'pousada', note: 'Junto à Universidade e canais da Ria de Aveiro.' },
+      { id: 'pj-mira', name: 'Pousada de Juventude de Mira', lat: 40.4530, lng: -8.7980, region: 'Centro', camino: null, routes: [], price: '15€ – 20€', status: 'available', type: 'pousada', note: 'Entre a lagoa e a Praia de Mira, excelente para cicloturismo.' },
+      { id: 'pj-coimbra', name: 'Pousada de Juventude de Coimbra', lat: 40.2056, lng: -8.4196, region: 'Centro', camino: 'Caminho Central', routes: ['central'], price: '18€ – 25€', status: 'almost', type: 'pousada', note: 'Paragem histórica do Caminho Português Central, junto à zona universitária.' },
+      { id: 'pj-lousa', name: 'Pousada de Juventude da Lousã', lat: 40.1128, lng: -8.2469, region: 'Centro', camino: null, routes: [], price: '15€ – 21€', status: 'available', type: 'pousada', note: 'Base para explorar as Aldeias do Xisto e a Serra da Lousã.' },
+      { id: 'pj-viseu', name: 'Pousada de Juventude de Viseu', lat: 40.6610, lng: -7.9097, region: 'Centro', camino: 'Caminho Interior', routes: [], price: '16€ – 22€', status: 'available', type: 'pousada', note: 'Etapa central do Caminho Português Interior de Santiago (CPIS).' },
+      { id: 'pj-sao-pedro-sul', name: 'Pousada de Juventude de São Pedro do Sul', lat: 40.7611, lng: -8.0686, region: 'Centro', camino: null, routes: [], price: '15€ – 20€', status: 'available', type: 'pousada', note: 'Perto das Termas de São Pedro do Sul e da Serra da Arada.' },
+      { id: 'pj-guarda', name: 'Pousada de Juventude da Guarda', lat: 40.5373, lng: -7.2658, region: 'Centro', camino: null, routes: [], price: '15€ – 21€', status: 'available', type: 'pousada', note: 'Na cidade mais alta de Portugal, com vistas para a Estrela.' },
+      { id: 'pj-estrela', name: 'Pousada de Juventude da Serra da Estrela', lat: 40.3075, lng: -7.5472, region: 'Centro', camino: null, routes: [], price: '18€ – 26€', status: 'almost', type: 'pousada', note: 'Nas Penhas da Saúde (1500m), ideal para neve no inverno e caminhadas no verão.' },
+      { id: 'pj-castelo-branco', name: 'Pousada de Juventude de Castelo Branco', lat: 39.8222, lng: -7.4909, region: 'Centro', camino: null, routes: [], price: '15€ – 20€', status: 'available', type: 'pousada', note: 'Próxima do Jardim do Paço Episcopal e zona histórica.' },
+      { id: 'pj-alvados', name: 'Pousada de Juventude de Alvados', lat: 39.5469, lng: -8.7656, region: 'Centro', camino: null, routes: [], price: '15€ – 20€', status: 'available', type: 'pousada', note: 'No Parque Natural das Serras de Aire e Candeeiros, perto de Fátima.' },
+      { id: 'pj-alfeizerao', name: 'Pousada de Juventude de Alfeizerão / S. Martinho', lat: 39.5008, lng: -9.1047, region: 'Centro', camino: null, routes: [], price: '15€ – 21€', status: 'available', type: 'pousada', note: 'A poucos minutos da baía de São Martinho do Porto e da Nazaré.' },
+      { id: 'pj-abrantes', name: 'Pousada de Juventude de Abrantes', lat: 39.4631, lng: -8.1978, region: 'Centro', camino: null, routes: [], price: '15€ – 20€', status: 'available', type: 'pousada', note: 'Com vista sobre o vale do Tejo, perto do centro histórico.' },
+
+      // LISBOA & OESTE (7)
+      { id: 'pj-areia-branca', name: 'Pousada de Juventude da Areia Branca', lat: 39.2647, lng: -9.3339, region: 'Lisboa', camino: null, routes: [], price: '17€ – 24€', status: 'available', type: 'pousada', note: 'Em frente ao mar na Lourinhã, muito popular para surf.' },
+      { id: 'pj-santa-cruz', name: 'Pousada de Juventude de Santa Cruz', lat: 39.1342, lng: -9.3814, region: 'Lisboa', camino: null, routes: [], price: '17€ – 24€', status: 'available', type: 'pousada', note: 'Praias atlânticas e trilhos costeiros em Torres Vedras.' },
+      { id: 'pj-lisboa-centro', name: 'Pousada de Juventude de Lisboa Centro', lat: 38.7297, lng: -9.1469, region: 'Lisboa', camino: 'Início Caminho Central', routes: ['central'], price: '22€ – 32€', status: 'almost', type: 'pousada', note: 'Junto ao Marquês de Pombal e Picoas; ponto de arranque para quem começa o Caminho em Lisboa.' },
+      { id: 'pj-lisboa-oriente', name: 'Pousada de Juventude de Lisboa Oriente', lat: 38.7736, lng: -9.0942, region: 'Lisboa', camino: 'Caminho Central', routes: ['central'], price: '20€ – 29€', status: 'available', type: 'pousada', note: 'No Parque das Nações, diretamente no percurso de saída do Caminho Central.' },
+      { id: 'pj-oeiras', name: 'Pousada de Juventude de Oeiras / Catalazete', lat: 38.6853, lng: -9.3228, region: 'Lisboa', camino: null, routes: [], price: '18€ – 26€', status: 'available', type: 'pousada', note: 'Sobre o mar junto ao Passeio Marítimo de Oeiras.' },
+      { id: 'pj-almada', name: 'Pousada de Juventude de Almada', lat: 38.6744, lng: -9.1769, region: 'Lisboa', camino: null, routes: [], price: '18€ – 25€', status: 'available', type: 'pousada', note: 'Vista panorâmica sobre a Ponte 25 de Abril e Lisboa.' },
+      { id: 'pj-setubal', name: 'Pousada de Juventude de Setúbal', lat: 38.5244, lng: -8.8882, region: 'Lisboa', camino: null, routes: [], price: '16€ – 22€', status: 'available', type: 'pousada', note: 'Porta de entrada para a Serra da Arrábida e Tróia.' },
+
+      // ALENTEJO (4)
+      { id: 'pj-portalegre', name: 'Pousada de Juventude de Portalegre', lat: 39.2967, lng: -7.4285, region: 'Alentejo', camino: null, routes: [], price: '15€ – 20€', status: 'available', type: 'pousada', note: 'Junto à Serra de São Mamede e centro histórico.' },
+      { id: 'pj-evora', name: 'Pousada de Juventude de Évora', lat: 38.5714, lng: -7.9135, region: 'Alentejo', camino: null, routes: [], price: '17€ – 24€', status: 'almost', type: 'pousada', note: 'No coração da cidade Património Mundial, junto ao Templo Romano.' },
+      { id: 'pj-beja', name: 'Pousada de Juventude de Beja', lat: 38.0151, lng: -7.8632, region: 'Alentejo', camino: null, routes: [], price: '15€ – 20€', status: 'available', type: 'pousada', note: 'Ambiente tranquilo no Baixo Alentejo com piscina sazonal.' },
+      { id: 'pj-almograve', name: 'Pousada de Juventude de Almograve', lat: 37.6542, lng: -8.7931, region: 'Alentejo', camino: null, routes: [], price: '17€ – 24€', status: 'available', type: 'pousada', note: 'Na Rota Vicentina / Trilho dos Pescadores, junto às falésias.' },
+
+      // ALGARVE (6)
+      { id: 'pj-arrifana', name: 'Pousada de Juventude da Arrifana', lat: 37.2914, lng: -8.8658, region: 'Algarve', camino: null, routes: [], price: '18€ – 26€', status: 'almost', type: 'pousada', note: 'Costa Vicentina, destino de referência para surfistas e caminhantes.' },
+      { id: 'pj-lagos', name: 'Pousada de Juventude de Lagos', lat: 37.1010, lng: -8.6730, region: 'Algarve', camino: null, routes: [], price: '18€ – 26€', status: 'available', type: 'pousada', note: 'No centro histórico de Lagos, perto da Ponta da Piedade.' },
+      { id: 'pj-portimao', name: 'Pousada de Juventude de Portimão', lat: 37.1219, lng: -8.5378, region: 'Algarve', camino: null, routes: [], price: '17€ – 24€', status: 'available', type: 'pousada', note: 'A minutos da Praia da Rocha, com espaços amplos.' },
+      { id: 'pj-faro', name: 'Pousada de Juventude de Faro', lat: 37.0194, lng: -7.9304, region: 'Algarve', camino: null, routes: [], price: '17€ – 24€', status: 'available', type: 'pousada', note: 'Perto da Ria Formosa e do centro da capital algarvia.' },
+      { id: 'pj-tavira', name: 'Pousada de Juventude de Tavira', lat: 37.1264, lng: -7.6486, region: 'Algarve', camino: null, routes: [], price: '17€ – 24€', status: 'available', type: 'pousada', note: 'No centro histórico junto ao rio Gilão e barco para a Ilha de Tavira.' },
+      { id: 'pj-alcoutim', name: 'Pousada de Juventude de Alcoutim', lat: 37.4716, lng: -7.4719, region: 'Algarve', camino: null, routes: [], price: '14€ – 19€', status: 'available', type: 'pousada', note: 'Sobre o rio Guadiana na fronteira com Espanha, fim da Via Algarviana.' }
+    ];
+
+    // Key Camino Albergues along Ponte de Lima -> Santiago
+    const caminoAlbergues = [
+      { id: 'alb-pl', name: 'Albergue de Peregrinos de Ponte de Lima', lat: 41.7695, lng: -8.5858, region: 'Norte', camino: 'Caminho Central', routes: ['ponte_de_lima', 'central'], price: '10€', status: 'almost', type: 'albergue', note: 'Albergue municipal junto à Ponte Romana. 60 camas, abre às 15h, apenas com Credencial.' },
+      { id: 'alb-rubiaes', name: 'Albergue de São Pedro de Rubiães', lat: 41.8986, lng: -8.6236, region: 'Norte', camino: 'Caminho Central', routes: ['ponte_de_lima', 'central'], price: '10€', status: 'available', type: 'albergue', note: 'Fim da mítica etapa da Serra da Labruja (17.4 km). Antiga escola primária restaurada.' },
+      { id: 'alb-valenca', name: 'Albergue de São Teotónio (Valença)', lat: 42.0268, lng: -8.6448, region: 'Norte', camino: 'Caminho Central', routes: ['ponte_de_lima', 'central'], price: '10€', status: 'available', type: 'albergue', note: 'A poucos metros da Fortaleza de Valença e da ponte internacional para Tui.' },
+      { id: 'alb-tui', name: 'Albergue de Peregrinos de Tui', lat: 42.0468, lng: -8.6442, region: 'Galiza', camino: 'Central / Costa', routes: ['ponte_de_lima', 'central', 'costa'], price: '10€', status: 'almost', type: 'albergue', note: 'Junto à Catedral de Tui (115 km até Santiago). Ponto de encontro do Central e da Costa.' },
+      { id: 'alb-pontevedra', name: 'Albergue Virxe Peregrina (Pontevedra)', lat: 42.4265, lng: -8.6445, region: 'Galiza', camino: 'Central / Costa', routes: ['ponte_de_lima', 'central', 'costa'], price: '10€', status: 'available', type: 'albergue', note: 'Albergue público da Xunta de Galicia, excelente infraestrutura.' },
+      { id: 'alb-padron', name: 'Albergue de Peregrinos de Padrón', lat: 42.7385, lng: -8.6608, region: 'Galiza', camino: 'Central / Costa', routes: ['ponte_de_lima', 'central', 'costa'], price: '10€', status: 'available', type: 'albergue', note: 'Última paragem clássica antes de Santiago de Compostela (24 km).' }
+    ];
+
+    const allLocations = [...pousadasPT, ...caminoAlbergues];
+
+    // Route definitions
+    const routeConfigs = {
+      ponte_de_lima: {
+        headerName: 'Desde Ponte de Lima → Santiago',
+        headerMeta: '155 km • 6 etapas',
+        cardTitle: 'Ponte de Lima → Santiago de Compostela',
+        cardSub: 'Rota principal com etapas, albergues e peregrinos ativos',
+        center: [42.26, -8.62],
+        zoom: 8,
+        path: [
+          [41.7672, -8.5839], // Ponte de Lima
+          [41.8485, -8.6130], // Labruja
+          [41.8986, -8.6236], // Rubiães
+          [42.0268, -8.6448], // Valença
+          [42.0468, -8.6442], // Tui
+          [42.2830, -8.6080], // Redondela
+          [42.4265, -8.6445], // Pontevedra
+          [42.6030, -8.6420], // Caldas de Reis
+          [42.7385, -8.6608], // Padrón
+          [42.8805, -8.5446]  // Santiago de Compostela
+        ],
+        stageMarkers: [
+          { coords: [41.7672, -8.5839], label: 'Ponte de Lima (0 km)' },
+          { coords: [41.8986, -8.6236], label: 'Rubiães (17 km)' },
+          { coords: [42.0468, -8.6442], label: 'Valença / Tui (36 km)' },
+          { coords: [42.4265, -8.6445], label: 'Pontevedra (88 km)' },
+          { coords: [42.7385, -8.6608], label: 'Padrón (131 km)' },
+          { coords: [42.8805, -8.5446], label: 'Santiago (155 km)' }
+        ]
+      },
+      central: {
+        headerName: 'Caminho Central Completo',
+        headerMeta: '620 km • Lisboa → Santiago',
+        cardTitle: 'Caminho Português Central (Completo)',
+        cardSub: 'Lisboa → Coimbra → Porto → Ponte de Lima → Santiago',
+        center: [40.85, -8.65],
+        zoom: 7,
+        path: [
+          [38.7297, -9.1469], // Lisboa
+          [38.7736, -9.0942], // Lisboa Oriente
+          [39.2362, -8.6850], // Santarém
+          [39.6036, -8.4106], // Tomar
+          [40.2056, -8.4196], // Coimbra
+          [41.0072, -8.6413], // Espinho
+          [41.1520, -8.6596], // Porto
+          [41.5317, -8.6189], // Barcelos
+          [41.7672, -8.5839], // Ponte de Lima
+          [41.8986, -8.6236], // Rubiães
+          [42.0268, -8.6448], // Valença
+          [42.4265, -8.6445], // Pontevedra
+          [42.8805, -8.5446]  // Santiago
+        ],
+        stageMarkers: [
+          { coords: [38.7297, -9.1469], label: 'Lisboa (0 km)' },
+          { coords: [40.2056, -8.4196], label: 'Coimbra (245 km)' },
+          { coords: [41.1520, -8.6596], label: 'Porto (380 km)' },
+          { coords: [41.7672, -8.5839], label: 'Ponte de Lima (465 km)' },
+          { coords: [42.8805, -8.5446], label: 'Santiago (620 km)' }
+        ]
+      },
+      costa: {
+        headerName: 'Caminho da Costa',
+        headerMeta: '280 km • Porto → Santiago',
+        cardTitle: 'Caminho Português da Costa',
+        cardSub: 'Porto → Vila do Conde → Ofir → Viana → Cerveira → Tui → Santiago',
+        center: [42.00, -8.72],
+        zoom: 8,
+        path: [
+          [41.1520, -8.6596], // Porto
+          [41.3517, -8.7429], // Vila do Conde
+          [41.5150, -8.7825], // Ofir
+          [41.6938, -8.8329], // Viana do Castelo
+          [41.8750, -8.8380], // Caminha
+          [41.9403, -8.7444], // Vila Nova de Cerveira
+          [42.0468, -8.6442], // Tui
+          [42.4265, -8.6445], // Pontevedra
+          [42.8805, -8.5446]  // Santiago
+        ],
+        stageMarkers: [
+          { coords: [41.1520, -8.6596], label: 'Porto (0 km)' },
+          { coords: [41.5150, -8.7825], label: 'Ofir (50 km)' },
+          { coords: [41.6938, -8.8329], label: 'Viana do Castelo (74 km)' },
+          { coords: [41.9403, -8.7444], label: 'Cerveira (112 km)' },
+          { coords: [42.8805, -8.5446], label: 'Santiago (280 km)' }
+        ]
+      },
+      pousadas_pt: {
+        headerName: 'Rede Nacional Pousadas PT',
+        headerMeta: '44 Pousadas • Movijovem / HI',
+        cardTitle: 'Rede Nacional de Pousadas de Juventude',
+        cardSub: 'Filtra por região ou toca numa Pousada para check-in',
+        center: [39.60, -8.15],
+        zoom: 6,
+        path: [],
+        stageMarkers: []
+      }
+    };
+
+    const nearbyPilgrims = [
+      {
+        id: 'lukas', name: 'Lukas Weber', flag: '🇩🇪', country: 'Alemanha', lang: 'Alemão', langCode: 'de',
+        pace: '4.8 km/h', badge: 'A caminhar sozinho', location: 'Ponte de Lima (0.4 km)',
+        coords: [41.7681, -8.5842], initials: 'LW', color: 'bg-indigo-600',
+        messages: [
+          { sender: 'them', text: 'Hallo! Ich bin in der Pousada de Juventude in Ponte de Lima. Willst du heute zusammen essen?', translation: 'Olá! Estou na Pousada de Juventude em Ponte de Lima. Queres jantar juntos hoje?' }
+        ]
+      },
+      {
+        id: 'claire', name: 'Claire Bennett', flag: '🇬🇧', country: 'Reino Unido', lang: 'Inglês', langCode: 'en',
+        pace: '4.5 km/h', badge: 'Vai para Rubiães amanhã', location: 'Ponte de Lima (0.8 km)',
+        coords: [41.7658, -8.5868], initials: 'CB', color: 'bg-emerald-600',
+        messages: [
+          { sender: 'them', text: 'Hi! Are you tackling the Labruja climb early tomorrow morning?', translation: 'Olá! Vais enfrentar a subida da Labruja cedo amanhã de manhã?' }
+        ]
+      },
+      {
+        id: 'mateo', name: 'Mateo Ruiz', flag: '🇪🇸', country: 'Espanha', lang: 'Espanhol', langCode: 'es',
+        pace: '5.1 km/h', badge: 'Em Valença hoje', location: 'Valença (34 km)',
+        coords: [42.0255, -8.6435], initials: 'MR', color: 'bg-amber-600',
+        messages: [
+          { sender: 'them', text: '¡Hola! Acabo de cruzar desde Rubiães hasta Valença. La etapa fue preciosa.', translation: 'Olá! Acabei de chegar de Rubiães a Valença. A etapa foi lindíssima.' }
+        ]
+      },
+      {
+        id: 'camille', name: 'Camille Laurent', flag: '🇫🇷', country: 'França', lang: 'Francês', langCode: 'fr',
+        pace: '4.4 km/h', badge: 'Caminho da Costa', location: 'Viana do Castelo (24 km)',
+        coords: [41.6945, -8.8310], initials: 'CL', color: 'bg-rose-600',
+        messages: [
+          { sender: 'them', text: 'Bonjour ! La Pousada de Viana do Castelo est super calme ce soir.', translation: 'Olá! A Pousada de Viana do Castelo está super tranquila esta noite.' }
+        ]
+      }
+    ];
+
+    const sunsetBridgeSVG = `
+      <svg viewBox="0 0 600 280" class="w-full h-44 object-cover rounded-xl" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#172E4D"/>
+            <stop offset="55%" stop-color="#D97706"/>
+            <stop offset="100%" stop-color="#FDE047"/>
+          </linearGradient>
+          <linearGradient id="water" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#F59E0B"/>
+            <stop offset="100%" stop-color="#1E3A5F"/>
+          </linearGradient>
+        </defs>
+        <rect width="600" height="190" fill="url(#sky)"/>
+        <circle cx="445" cy="135" r="34" fill="#FEF08A" opacity="0.9"/>
+        <path d="M0 165 Q120 120 240 155 T600 145 L600 190 L0 190 Z" fill="#1E293B" opacity="0.4"/>
+        <rect y="190" width="600" height="90" fill="url(#water)"/>
+        <path d="M0 168 L600 168 L600 194 L555 194 A30 24 0 0 0 495 194 L445 194 A30 24 0 0 0 385 194 L335 194 A30 24 0 0 0 275 194 L225 194 A30 24 0 0 0 165 194 L115 194 A30 24 0 0 0 55 194 L0 194 Z" fill="#334155"/>
+        <text x="16" y="264" fill="#FFFFFF" opacity="0.9" font-size="13" font-family="Inter, sans-serif" font-weight="600">Ponte Romana • Ponte de Lima</text>
+      </svg>
+    `;
+
+    let feedPosts = [
+      {
+        id: 1, author: 'Lukas Weber', flag: '🇩🇪', initials: 'LW', avatarColor: 'bg-indigo-600',
+        location: 'Ponte de Lima', routes: ['ponte_de_lima', 'central'], time: '14 min', category: 'convivio',
+        text: 'Hallo zusammen! Ich bin heute in der Pousada de Juventude de Ponte de Lima. Hat jemand Lust auf Arroz de Sarrabulho um 20 Uhr?',
+        likes: 11, liked: false, comments: [{ author: 'Claire 🇬🇧', text: 'Count me in! See you at reception.' }],
+        translatedText: null, translatedLang: null,
+        fallbackTranslations: {
+          pt: 'Olá a todos! Estou hoje na Pousada de Juventude de Ponte de Lima. Alguém tem vontade de comer Arroz de Sarrabulho às 20h?',
+          en: 'Hello everyone! I am staying at the Ponte de Lima Youth Hostel today. Does anyone want to grab Arroz de Sarrabulho at 8 PM?',
+          es: '¡Hola a todos! Hoy estoy en la Pousada de Juventude de Ponte de Lima. ¿Alguien se apunta a probar Arroz de Sarrabulho a las 20h?'
+        }
+      },
+      {
+        id: 2, author: 'Claire Bennett', flag: '🇬🇧', initials: 'CB', avatarColor: 'bg-emerald-600',
+        location: 'Rubiães', routes: ['ponte_de_lima', 'central'], time: '38 min', category: 'alertas',
+        text: 'Trail update for the Labruja climb to Rubiães: the rocky section near Cruz dos Mortos is slippery after morning mist. Bring poles and plenty of water!',
+        likes: 19, liked: false, comments: [],
+        translatedText: null, translatedLang: null,
+        fallbackTranslations: {
+          pt: 'Aviso na subida da Labruja para Rubiães: a zona rochosa perto da Cruz dos Mortos está escorregadia após a neblina da manhã. Levem bastões e bastante água!',
+          en: 'Trail update for the Labruja climb to Rubiães: the rocky section near Cruz dos Mortos is slippery after morning mist. Bring poles and plenty of water!',
+          es: 'Aviso en la subida de Labruja hacia Rubiães: la zona rocosa cerca de Cruz dos Mortos está resbaladiza tras la niebla. ¡Llevad bastones y suficiente agua!'
+        }
+      },
+      {
+        id: 3, author: 'Mateo Ruiz', flag: '🇪🇸', initials: 'MR', avatarColor: 'bg-amber-600',
+        location: 'Valença', routes: ['ponte_de_lima', 'central'], time: '1h', category: 'albergues',
+        text: 'En el Albergue de São Teotónio en Valença todavía quedan bastantes camas libres esta tarde. ¡Y las vistas desde la fortaleza a Tui son increíbles!',
+        likes: 15, liked: false, comments: [],
+        translatedText: null, translatedLang: null,
+        fallbackTranslations: {
+          pt: 'No Albergue de São Teotónio em Valença ainda há bastantes camas livres esta tarde. E as vistas da fortaleza para Tui são incríveis!',
+          en: 'There are still plenty of free beds at Albergue de São Teotónio in Valença this afternoon. And the views from the fortress across to Tui are incredible!',
+          es: 'En el Albergue de São Teotónio en Valença todavía quedan bastantes camas libres esta tarde. ¡Y las vistas desde la fortaleza a Tui son increíbles!'
+        }
+      },
+      {
+        id: 4, author: 'Camille Laurent', flag: '🇫🇷', initials: 'CL', avatarColor: 'bg-rose-600',
+        location: 'Viana do Castelo', routes: ['costa'], time: '2h', category: 'albergues',
+        text: 'Super accueil à la Pousada de Juventude de Viana do Castelo sur le Chemin de la Côte. Demain direction Caminha et Vila Nova de Cerveira !',
+        likes: 13, liked: false, comments: [],
+        translatedText: null, translatedLang: null,
+        fallbackTranslations: {
+          pt: 'Receção fantástica na Pousada de Juventude de Viana do Castelo no Caminho da Costa. Amanhã rumo a Caminha e Vila Nova de Cerveira!',
+          en: 'Great welcome at the Viana do Castelo Youth Hostel on the Coastal Way. Tomorrow heading to Caminha and Vila Nova de Cerveira!',
+          es: 'Genial acogida en la Pousada de Juventude de Viana do Castelo en el Camino de la Costa. ¡Mañana rumbo a Caminha y Vila Nova de Cerveira!'
+        }
+      },
+      {
+        id: 5, author: 'Sofia Almeida', flag: '🇵🇹', initials: 'SA', avatarColor: 'bg-camino-blue',
+        location: 'Ponte de Lima', routes: ['ponte_de_lima', 'central'], time: '3h', category: 'fotos',
+        text: 'Pôr do sol inesquecível na Ponte Romana depois de sair do Porto há 3 dias. Amanhã arrancamos às 7h rumo a Rubiães! Ultreia 🐚',
+        svgArt: sunsetBridgeSVG,
+        likes: 31, liked: false, comments: [],
+        translatedText: null, translatedLang: null,
+        fallbackTranslations: {
+          pt: 'Pôr do sol inesquecível na Ponte Romana depois de sair do Porto há 3 dias. Amanhã arrancamos às 7h rumo a Rubiães! Ultreia 🐚',
+          en: 'Unforgettable sunset at the Roman Bridge 3 days after leaving Porto. Tomorrow we start at 7 AM towards Rubiães! Ultreia 🐚',
+          es: 'Atardecer inolvidable en el Puente Romano 3 días después de salir de Oporto. ¡Mañana salimos a las 7h hacia Rubiães! Ultreia 🐚'
+        }
+      }
+    ];
+
+    // =========================================================================
+    // 4. APP STATE
+    // =========================================================================
+    let currentRouteMode = 'ponte_de_lima'; // Default on load
+    let currentRegionFilter = 'Todas';
+    let activeFeedScope = 'all';
+    let activeFeedFilter = 'all';
+    let activeChatPilgrimId = null;
+    let selectedSheetLocationId = null;
+    let selectedSheetStatus = 'available';
+    let pendingImageDataUrl = null;
+    let guideHistory = [];
+
+    // =========================================================================
+    // 5. NAVIGATION & TOASTS
+    // =========================================================================
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-section').forEach(sec => sec.classList.add('hidden'));
+      document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.classList.remove('text-camino-navy');
+        btn.classList.add('text-slate-400');
+        btn.querySelector('span').classList.replace('font-bold', 'font-semibold');
+      });
+      const activeNav = document.getElementById(`nav-${tabName}`);
+      activeNav.classList.add('text-camino-navy');
+      activeNav.classList.remove('text-slate-400');
+      activeNav.querySelector('span').classList.replace('font-semibold', 'font-bold');
+
+      document.getElementById('fab-new-post').classList.toggle('hidden', tabName !== 'mural');
+
+      if (tabName === 'mapa' && mapInstance) {
+        setTimeout(() => mapInstance.invalidateSize(), 120);
+      }
+    }
+
+    function showToast(message) {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      toast.className = 'bg-camino-navy text-white text-xs font-semibold px-4 py-3 rounded-xl shadow-lg flex items-center gap-2 animate-fade-in pointer-events-auto border border-white/10';
+      toast.innerHTML = `<i data-lucide="check-circle" class="w-4 h-4 text-camino-gold shrink-0"></i><span>${message}</span>`;
+      container.appendChild(toast);
+      lucide.createIcons();
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.25s';
+        setTimeout(() => toast.remove(), 260);
+      }, 3000);
+    }
+
+    // =========================================================================
+    // 6. LEAFLET MAP, ROUTE SWITCHER & BOTTOM SHEET
+    // =========================================================================
+    let mapInstance = null;
+    let mapLayersGroup = null;
+
+    function getStatusMeta(status) {
+      const dict = i18n[currentLang];
+      if (status === 'available') return { label: dict.statusAvailable, color: '#10B981', pill: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
+      if (status === 'almost') return { label: dict.statusAlmost, color: '#F59E0B', pill: 'bg-amber-50 text-amber-700 border-amber-200' };
+      return { label: dict.statusFull, color: '#EF4444', pill: 'bg-rose-50 text-rose-700 border-rose-200' };
+    }
+
+    function initMap() {
+      mapInstance = L.map('camino-map', { zoomControl: false }).setView([42.26, -8.62], 8);
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; OpenStreetMap &copy; CARTO',
+        maxZoom: 18
+      }).addTo(mapInstance);
+      L.control.zoom({ position: 'bottomright' }).addTo(mapInstance);
+      mapLayersGroup = L.layerGroup().addTo(mapInstance);
+      renderMapData(true);
+    }
+
+    function setRouteMode(mode) {
+      currentRouteMode = mode;
+
+      // Update route switcher buttons
+      document.querySelectorAll('.route-btn').forEach(btn => {
+        if (btn.getAttribute('data-route') === mode) {
+          btn.classList.add('bg-camino-blue', 'text-white', 'shadow-sm');
+          btn.classList.remove('bg-white', 'text-slate-600', 'border', 'border-slate-200');
+        } else {
+          btn.classList.remove('bg-camino-blue', 'text-white', 'shadow-sm');
+          btn.classList.add('bg-white', 'text-slate-600', 'border', 'border-slate-200');
+        }
+      });
+
+      // Show/hide region chips & all-pousadas toggle
+      const isPousadasMode = mode === 'pousadas_pt';
+      document.getElementById('region-filters-wrap').classList.toggle('hidden', !isPousadasMode);
+      document.getElementById('pousadas-toggle-wrap').classList.toggle('hidden', isPousadasMode);
+
+      const cfg = routeConfigs[mode];
+      document.getElementById('header-route-name').textContent = cfg.headerName;
+      document.getElementById('header-route-meta').textContent = cfg.headerMeta;
+      document.getElementById('map-card-title').textContent = cfg.cardTitle;
+      document.getElementById('map-card-sub').textContent = cfg.cardSub;
+
+      renderMapData(true);
+      renderFeed();
+    }
+
+    function setRegionFilter(region) {
+      currentRegionFilter = region;
+      document.querySelectorAll('.region-chip').forEach(chip => {
+        if (chip.getAttribute('data-region') === region) {
+          chip.classList.add('bg-camino-gold', 'text-camino-navy', 'font-bold', 'shadow-xs');
+          chip.classList.remove('bg-white', 'text-slate-600', 'border', 'border-slate-200', 'font-semibold');
+        } else {
+          chip.classList.remove('bg-camino-gold', 'text-camino-navy', 'font-bold', 'shadow-xs');
+          chip.classList.add('bg-white', 'text-slate-600', 'border', 'border-slate-200', 'font-semibold');
+        }
+      });
+      renderMapData(true);
+    }
+
+    function getFilteredLocations() {
+      if (currentRouteMode === 'pousadas_pt') {
+        if (currentRegionFilter === 'Todas') return pousadasPT;
+        if (currentRegionFilter === 'No Caminho') return pousadasPT.filter(p => p.camino !== null);
+        return pousadasPT.filter(p => p.region === currentRegionFilter);
+      }
+      const showAll = document.getElementById('toggle-all-pousadas').checked;
+      if (showAll) return allLocations;
+      return allLocations.filter(loc => loc.routes.includes(currentRouteMode));
+    }
+
+    function renderMapData(fitView = false) {
+      if (!mapInstance || !mapLayersGroup) return;
+      mapLayersGroup.clearLayers();
+
+      const cfg = routeConfigs[currentRouteMode];
+      const locations = getFilteredLocations();
+
+      // 1. Draw Route Polyline & Stage Markers
+      if (cfg.path && cfg.path.length > 0) {
+        L.polyline(cfg.path, { color: '#1E3A5F', weight: 4.5, opacity: 0.78, dashArray: '8, 7' }).addTo(mapLayersGroup);
+        L.polyline(cfg.path, { color: '#EAB308', weight: 2, opacity: 0.95, dashArray: '4, 11' }).addTo(mapLayersGroup);
+
+        cfg.stageMarkers.forEach(sm => {
+          const icon = L.divIcon({
+            className: '',
+            html: `<div class="stage-label-pill">${sm.label}</div>`,
+            iconSize: [110, 20],
+            iconAnchor: [55, -8]
+          });
+          L.marker(sm.coords, { icon, interactive: false }).addTo(mapLayersGroup);
+        });
+      }
+
+      // 2. Draw Pousadas & Albergues
+      const boundsCoords = [];
+      locations.forEach(loc => {
+        const meta = getStatusMeta(loc.status);
+        const isPousada = loc.type === 'pousada';
+        const marker = L.circleMarker([loc.lat, loc.lng], {
+          radius: isPousada ? 8.5 : 7.5,
+          fillColor: meta.color,
+          color: isPousada ? '#172E4D' : '#FFFFFF',
+          weight: 2.5,
+          opacity: 1,
+          fillOpacity: 0.95
+        }).addTo(mapLayersGroup);
+
+        marker.on('click', () => openLocationSheet(loc.id));
+        boundsCoords.push([loc.lat, loc.lng]);
+      });
+
+      // 3. Draw Active Pilgrims (in Camino modes)
+      if (currentRouteMode !== 'pousadas_pt') {
+        nearbyPilgrims.forEach(p => {
+          const icon = L.divIcon({
+            className: '',
+            html: `<div class="pilgrim-pulse" title="${p.name}"></div>`,
+            iconSize: [14, 14],
+            iconAnchor: [7, 7]
+          });
+          L.marker(p.coords, { icon })
+            .addTo(mapLayersGroup)
+            .bindPopup(`<div class="text-xs font-bold text-camino-navy">${p.flag} ${p.name}</div><div class="text-[11px] text-slate-500">${p.location}</div>`);
+        });
+      }
+
+      // 4. Adjust Map Viewport
+      if (fitView) {
+        if (currentRouteMode === 'pousadas_pt' && boundsCoords.length > 0 && currentRegionFilter !== 'Todas') {
+          mapInstance.fitBounds(boundsCoords, { padding: [35, 35], maxZoom: 10 });
+        } else if (cfg.path && cfg.path.length > 0) {
+          mapInstance.fitBounds(cfg.path, { padding: [32, 32] });
+        } else {
+          mapInstance.setView(cfg.center, cfg.zoom);
+        }
+      }
+
+      // 5. Update Count Badge & List
+      document.getElementById('visible-count-badge').textContent = `${locations.length} locais`;
+      renderLocationsList(locations);
+    }
+
+    function renderLocationsList(locations) {
+      const container = document.getElementById('locations-list');
+      container.innerHTML = locations.map(loc => {
+        const meta = getStatusMeta(loc.status);
+        const typeTag = loc.type === 'pousada' ? 'Pousada PT' : 'Albergue';
+        return `
+          <div onclick="focusAndOpenSheet('${loc.id}')" class="flex items-center justify-between gap-2.5 p-2.5 rounded-xl bg-slate-50/90 hover:bg-blue-50/60 border border-slate-100 cursor-pointer transition-all">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs font-bold text-camino-navy truncate">${loc.name}</span>
+              </div>
+              <div class="text-[11px] text-slate-500 flex flex-wrap items-center gap-1.5 mt-0.5">
+                <span class="font-semibold text-camino-blue">${typeTag}</span>
+                <span>•</span>
+                <span>${loc.region}</span>
+                <span>•</span>
+                <span>${loc.price}</span>
+                ${loc.camino ? `<span class="text-amber-700 font-semibold">• 🐚 ${loc.camino}</span>` : ''}
+              </div>
+            </div>
+            <span class="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold border ${meta.pill}">${meta.label}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function focusAndOpenSheet(locId) {
+      const loc = allLocations.find(l => l.id === locId);
+      if (loc && mapInstance) {
+        mapInstance.setView([loc.lat, loc.lng], 12, { animate: true });
+      }
+      openLocationSheet(locId);
+    }
+
+    function openLocationSheet(locId) {
+      const loc = allLocations.find(l => l.id === locId);
+      if (!loc) return;
+      selectedSheetLocationId = locId;
+      selectedSheetStatus = loc.status;
+
+      const meta = getStatusMeta(loc.status);
+      document.getElementById('sheet-name').textContent = loc.name;
+      document.getElementById('sheet-meta').textContent = `${loc.region} • ${loc.lat.toFixed(3)}, ${loc.lng.toFixed(3)}`;
+      document.getElementById('sheet-price').textContent = loc.price;
+      document.getElementById('sheet-note').textContent = loc.note;
+
+      const typeBadge = document.getElementById('sheet-type-badge');
+      typeBadge.textContent = loc.type === 'pousada' ? 'Pousada de Juventude (HI)' : 'Albergue de Peregrinos';
+
+      const caminoBadge = document.getElementById('sheet-camino-badge');
+      if (loc.camino) {
+        caminoBadge.textContent = `🐚 ${loc.camino}`;
+        caminoBadge.classList.remove('hidden');
+      } else {
+        caminoBadge.classList.add('hidden');
+      }
+
+      const statusPill = document.getElementById('sheet-status-pill');
+      statusPill.textContent = meta.label;
+      statusPill.className = `inline-block mt-1 px-2.5 py-0.5 rounded-full text-xs font-bold border ${meta.pill}`;
+
+      selectSheetStatus(loc.status);
+      document.getElementById('location-sheet-backdrop').classList.remove('hidden');
+      document.getElementById('location-sheet').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function selectSheetStatus(status) {
+      selectedSheetStatus = status;
+      document.querySelectorAll('.sheet-status-btn').forEach(btn => {
+        const s = btn.getAttribute('data-sheet-status');
+        btn.className = 'sheet-status-btn py-2 px-2 rounded-xl text-[11px] font-bold border transition-all ';
+        if (s === status) {
+          if (s === 'available') btn.className += 'border-emerald-400 bg-emerald-50 text-emerald-800 ring-2 ring-emerald-200';
+          else if (s === 'almost') btn.className += 'border-amber-400 bg-amber-50 text-amber-800 ring-2 ring-amber-200';
+          else btn.className += 'border-rose-400 bg-rose-50 text-rose-800 ring-2 ring-rose-200';
+        } else {
+          btn.className += 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50';
+        }
+      });
+    }
+
+    function confirmSheetCheckin() {
+      const loc = allLocations.find(l => l.id === selectedSheetLocationId);
+      if (!loc) return;
+      loc.status = selectedSheetStatus;
+      closeLocationSheet();
+      renderMapData(false);
+      showToast(i18n[currentLang].toastCheckin);
+    }
+
+    function closeLocationSheet() {
+      document.getElementById('location-sheet-backdrop').classList.add('hidden');
+      document.getElementById('location-sheet').classList.add('hidden');
+    }
+
+    // =========================================================================
+    // 7. MURAL (SOCIAL FEED + AI TRANSLATION)
+    // =========================================================================
+    function setFeedScope(scope) {
+      activeFeedScope = scope;
+      const btnAll = document.getElementById('scope-all');
+      const btnRoute = document.getElementById('scope-route');
+      if (scope === 'all') {
+        btnAll.className = 'px-3 py-1.5 rounded-xl text-xs font-bold bg-camino-blue text-white transition-all';
+        btnRoute.className = 'px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition-all';
+      } else {
+        btnRoute.className = 'px-3 py-1.5 rounded-xl text-xs font-bold bg-camino-blue text-white transition-all';
+        btnAll.className = 'px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition-all';
+      }
+      renderFeed();
+    }
+
+    function filterFeed(category) {
+      activeFeedFilter = category;
+      document.querySelectorAll('.filter-chip').forEach(chip => {
+        if (chip.getAttribute('data-filter') === category) {
+          chip.classList.add('bg-camino-navy', 'text-white', 'font-bold', 'shadow-xs');
+          chip.classList.remove('bg-white', 'text-slate-600', 'border', 'border-slate-200', 'font-semibold');
+        } else {
+          chip.classList.remove('bg-camino-navy', 'text-white', 'font-bold', 'shadow-xs');
+          chip.classList.add('bg-white', 'text-slate-600', 'border', 'border-slate-200', 'font-semibold');
+        }
+      });
+      renderFeed();
+    }
+
+    function getCategoryMeta(cat) {
+      const dict = i18n[currentLang];
+      const map = {
+        alertas: { label: dict.filterAlerts, cls: 'bg-rose-50 text-rose-700 border-rose-200' },
+        albergues: { label: dict.filterAlbergues, cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+        convivio: { label: dict.filterSocial, cls: 'bg-amber-50 text-amber-800 border-amber-200' },
+        fotos: { label: dict.filterPhotos, cls: 'bg-blue-50 text-camino-blue border-blue-200' }
+      };
+      return map[cat] || map.convivio;
+    }
+
+    function renderFeed() {
+      const container = document.getElementById('feed-container');
+      const dict = i18n[currentLang];
+
+      let filtered = feedPosts;
+      if (activeFeedScope === 'route' && currentRouteMode !== 'pousadas_pt') {
+        filtered = filtered.filter(p => !p.routes || p.routes.includes(currentRouteMode));
+      }
+      if (activeFeedFilter !== 'all') {
+        filtered = filtered.filter(p => p.category === activeFeedFilter);
+      }
+
+      document.getElementById('feed-count').textContent = `${filtered.length} posts`;
+
+      container.innerHTML = filtered.map(post => {
+        const cat = getCategoryMeta(post.category);
+        const hasTranslation = post.translatedText && post.translatedLang === currentLang;
+
+        return `
+          <article class="bg-white rounded-2xl shadow-sm border border-slate-200/90 p-4 space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-full ${post.avatarColor} text-white font-bold text-xs flex items-center justify-center shrink-0">${post.initials}</div>
+                <div>
+                  <div class="text-sm font-bold text-slate-800 flex items-center gap-1.5">
+                    <span>${post.author}</span>
+                    <span>${post.flag}</span>
+                  </div>
+                  <div class="text-[11px] text-slate-400 font-medium">📍 ${post.location} • ${post.time}</div>
+                </div>
+              </div>
+              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${cat.cls}">${cat.label}</span>
+            </div>
+
+            <p class="text-sm text-slate-700 leading-relaxed">${escapeHtml(post.text)}</p>
+
+            ${hasTranslation ? `
+              <div class="bg-blue-50/70 border border-blue-100 rounded-xl p-3 space-y-1 animate-fade-in">
+                <div class="flex items-center gap-1.5 text-[10px] font-bold text-camino-blue uppercase tracking-wide">
+                  <i data-lucide="sparkles" class="w-3 h-3 text-camino-gold"></i>
+                  <span>${dict.translatedLabel} (${dict.langName})</span>
+                </div>
+                <p class="text-sm text-slate-700 leading-relaxed">${escapeHtml(post.translatedText)}</p>
+              </div>
+            ` : ''}
+
+            ${post.svgArt ? `<div class="overflow-hidden rounded-xl border border-slate-100">${post.svgArt}</div>` : ''}
+            ${post.imageUrl ? `<img src="${post.imageUrl}" alt="Foto do Caminho" class="w-full h-52 object-cover rounded-xl border border-slate-100" />` : ''}
+
+            <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-3.5">
+                <button onclick="toggleLike(${post.id})" class="flex items-center gap-1.5 text-xs font-semibold ${post.liked ? 'text-rose-600' : 'text-slate-500 hover:text-slate-700'}">
+                  <i data-lucide="heart" class="w-4 h-4 ${post.liked ? 'fill-rose-600' : ''}"></i>
+                  <span>${post.likes}</span>
+                </button>
+                <button onclick="toggleComments(${post.id})" class="flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-700">
+                  <i data-lucide="message-square" class="w-4 h-4"></i>
+                  <span>${post.comments.length}</span>
+                </button>
+              </div>
+
+              <button onclick="translatePost(${post.id})" id="translate-btn-${post.id}" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-50 hover:bg-blue-50 text-camino-blue border border-slate-200/80 text-[11px] font-semibold transition-all">
+                <i data-lucide="languages" class="w-3.5 h-3.5 text-camino-gold"></i>
+                <span>${dict.translateBtn}</span>
+              </button>
+            </div>
+
+            <div id="comments-${post.id}" class="hidden pt-2 border-t border-slate-100 space-y-2.5">
+              <div class="space-y-2">
+                ${post.comments.map(c => `
+                  <div class="bg-slate-50 rounded-xl px-3 py-2 text-xs">
+                    <span class="font-bold text-slate-800">${escapeHtml(c.author)}:</span>
+                    <span class="text-slate-600"> ${escapeHtml(c.text)}</span>
+                  </div>
+                `).join('')}
+              </div>
+              <form onsubmit="addComment(event, ${post.id})" class="flex items-center gap-2">
+                <input type="text" id="comment-input-${post.id}" placeholder="${dict.commentPlaceholder}" class="flex-1 bg-slate-100 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-camino-blue/20" required />
+                <button type="submit" class="px-3 py-2 rounded-xl bg-camino-navy text-white text-xs font-semibold">OK</button>
+              </form>
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+    }
+
+    function toggleLike(postId) {
+      const post = feedPosts.find(p => p.id === postId);
+      if (!post) return;
+      post.liked = !post.liked;
+      post.likes += post.liked ? 1 : -1;
+      renderFeed();
+    }
+
+    function toggleComments(postId) {
+      const el = document.getElementById(`comments-${postId}`);
+      if (el) el.classList.toggle('hidden');
+    }
+
+    function addComment(event, postId) {
+      event.preventDefault();
+      const input = document.getElementById(`comment-input-${postId}`);
+      const text = input.value.trim();
+      if (!text) return;
+      const post = feedPosts.find(p => p.id === postId);
+      if (post) {
+        post.comments.push({ author: 'Tu 🐚', text });
+        renderFeed();
+        document.getElementById(`comments-${postId}`).classList.remove('hidden');
+      }
+    }
+
+    async function translatePost(postId) {
+      const post = feedPosts.find(p => p.id === postId);
+      if (!post) return;
+      const btn = document.getElementById(`translate-btn-${postId}`);
+      const dict = i18n[currentLang];
+
+      btn.disabled = true;
+      btn.innerHTML = `<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i><span>${dict.translating}</span>`;
+      lucide.createIcons();
+
+      const prompt = `Translate the following Camino de Santiago message naturally into ${dict.langName}. Return ONLY the translated text:\n\n${post.text}`;
+      const fallback = () => {
+        if (post.fallbackTranslations && post.fallbackTranslations[currentLang]) {
+          return post.fallbackTranslations[currentLang];
+        }
+        return `[${dict.langName}] ${post.text}`;
+      };
+
+      const translated = await callGeminiWithFallback(prompt, "", fallback);
+      post.translatedText = translated;
+      post.translatedLang = currentLang;
+      renderFeed();
+    }
+
+    // New Post Modal
+    function openNewPostModal() {
+      document.getElementById('new-post-modal').classList.remove('hidden');
+    }
+    function closeNewPostModal() {
+      document.getElementById('new-post-modal').classList.add('hidden');
+      document.getElementById('post-text').value = '';
+      clearPostImage();
+    }
+    function previewPostImage(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        pendingImageDataUrl = e.target.result;
+        document.getElementById('post-image-preview').src = pendingImageDataUrl;
+        document.getElementById('post-image-preview-wrap').classList.remove('hidden');
+      };
+      reader.readAsDataURL(file);
+    }
+    function clearPostImage() {
+      pendingImageDataUrl = null;
+      document.getElementById('post-image-input').value = '';
+      document.getElementById('post-image-preview-wrap').classList.add('hidden');
+    }
+    function submitNewPost(event) {
+      event.preventDefault();
+      const category = document.getElementById('post-category').value;
+      const location = document.getElementById('post-location').value;
+      const text = document.getElementById('post-text').value.trim();
+      if (!text) return;
+
+      feedPosts.unshift({
+        id: Date.now(),
+        author: 'Peregrino (Tu)',
+        flag: '🇵🇹',
+        initials: 'TU',
+        avatarColor: 'bg-camino-navy',
+        location,
+        routes: ['ponte_de_lima', 'central', 'costa'],
+        time: 'Agora',
+        category,
+        text,
+        imageUrl: pendingImageDataUrl,
+        likes: 1,
+        liked: true,
+        comments: [],
+        translatedText: null,
+        translatedLang: null
+      });
+
+      closeNewPostModal();
+      filterFeed('all');
+      showToast(i18n[currentLang].toastPosted);
+    }
+
+    // =========================================================================
+    // 8. CHAT (NEARBY PILGRIMS + AI REPLIES WITH FALLBACK)
+    // =========================================================================
+    function renderPilgrimsList() {
+      const container = document.getElementById('pilgrims-list');
+      container.innerHTML = nearbyPilgrims.map(p => `
+        <div onclick="openChatThread('${p.id}')" class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/90 hover:border-camino-blue/40 cursor-pointer transition-all flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="relative shrink-0">
+              <div class="w-11 h-11 rounded-full ${p.color} text-white font-bold text-sm flex items-center justify-center">${p.initials}</div>
+              <span class="absolute -bottom-0.5 -right-0.5 text-sm">${p.flag}</span>
+            </div>
+            <div class="min-w-0">
+              <div class="text-sm font-bold text-slate-800 truncate">${p.name}</div>
+              <div class="text-[11px] text-slate-500 truncate">${p.location} • ${p.lang}</div>
+              <div class="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200/70 text-[10px] font-semibold">
+                ${p.badge}
+              </div>
+            </div>
+          </div>
+          <div class="w-8 h-8 rounded-xl bg-slate-50 text-camino-blue flex items-center justify-center shrink-0">
+            <i data-lucide="chevron-right" class="w-4 h-4"></i>
+          </div>
+        </div>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    function openChatThread(pilgrimId) {
+      activeChatPilgrimId = pilgrimId;
+      const pilgrim = nearbyPilgrims.find(p => p.id === pilgrimId);
+      if (!pilgrim) return;
+
+      document.getElementById('chat-list-view').classList.add('hidden');
+      document.getElementById('chat-thread-view').classList.remove('hidden');
+
+      const avatar = document.getElementById('chat-header-avatar');
+      avatar.className = `w-9 h-9 rounded-full ${pilgrim.color} text-white flex items-center justify-center font-bold text-xs shrink-0`;
+      avatar.textContent = pilgrim.initials;
+
+      document.getElementById('chat-header-name').textContent = `${pilgrim.name} ${pilgrim.flag}`;
+      document.getElementById('chat-header-meta').textContent = `${pilgrim.location} • ${pilgrim.lang}`;
+      renderChatMessages();
+    }
+
+    function closeChatThread() {
+      activeChatPilgrimId = null;
+      document.getElementById('chat-thread-view').classList.add('hidden');
+      document.getElementById('chat-list-view').classList.remove('hidden');
+    }
+
+    function renderChatMessages() {
+      const pilgrim = nearbyPilgrims.find(p => p.id === activeChatPilgrimId);
+      if (!pilgrim) return;
+      const container = document.getElementById('chat-messages');
+      const autoTranslate = document.getElementById('chat-auto-translate').checked;
+
+      container.innerHTML = pilgrim.messages.map(m => {
+        if (m.sender === 'me') {
+          return `
+            <div class="flex justify-end">
+              <div class="max-w-[82%] bg-camino-navy text-white rounded-2xl rounded-br-sm px-3.5 py-2.5 text-sm shadow-xs">
+                ${escapeHtml(m.text)}
+              </div>
+            </div>
+          `;
+        }
+        return `
+          <div class="flex justify-start">
+            <div class="max-w-[85%] bg-white border border-slate-200/80 text-slate-800 rounded-2xl rounded-bl-sm px-3.5 py-2.5 text-sm shadow-xs space-y-1.5">
+              <div>${escapeHtml(m.text)}</div>
+              ${autoTranslate && m.translation ? `
+                <div class="pt-1.5 border-t border-slate-100 text-xs text-camino-blue bg-blue-50/50 -mx-1 px-2 py-1 rounded-lg">
+                  <span class="font-bold text-[10px] uppercase tracking-wide text-amber-600 block mb-0.5">AI (${i18n[currentLang].langName})</span>
+                  ${escapeHtml(m.translation)}
+                </div>
+              ` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+      container.scrollTop = container.scrollHeight;
+    }
+
+    document.getElementById('chat-auto-translate').addEventListener('change', renderChatMessages);
+
+    function localPilgrimReplyFallback(pilgrim) {
+      const replies = {
+        lukas: {
+          native: 'Super! Lass uns um 19:30 Uhr vor der Pousada de Juventude treffen. Buen Camino!',
+          pt: 'Ótimo! Encontramo-nos às 19h30 em frente à Pousada de Juventude. Buen Camino!',
+          en: 'Awesome! Let’s meet at 7:30 PM outside the Youth Hostel. Buen Camino!',
+          es: '¡Genial! Quedamos a las 19:30 delante de la Pousada de Juventude. ¡Buen Camino!'
+        },
+        claire: {
+          native: 'Sounds great! I’m planning to grab a quick coffee at 7 AM and head straight up to Labruja.',
+          pt: 'Parece ótimo! Estou a pensar tomar um café rápido às 7h e seguir logo para a subida da Labruja.',
+          en: 'Sounds great! I’m planning to grab a quick coffee at 7 AM and head straight up to Labruja.',
+          es: '¡Suena genial! Pienso tomar un café rápido a las 7h y empezar la subida a Labruja.'
+        },
+        mateo: {
+          native: '¡Perfecto! Si pasas por Valença mañana, nos tomamos un café antes de cruzar el puente a Tui.',
+          pt: 'Perfeito! Se passares por Valença amanhã, tomamos um café antes de atravessar a ponte para Tui.',
+          en: 'Perfect! If you pass through Valença tomorrow, let’s grab a coffee before crossing the bridge to Tui.',
+          es: '¡Perfecto! Si pasas por Valença mañana, nos tomamos un café antes de cruzar el puente a Tui.'
+        },
+        camille: {
+          native: 'Merci beaucoup ! Le Chemin de la Côte est magnifique aujourd’hui, bon courage pour ton étape !',
+          pt: 'Muito obrigada! O Caminho da Costa está magnífico hoje, boa sorte para a tua etapa!',
+          en: 'Thank you so much! The Coastal Way is gorgeous today, wishing you a great stage!',
+          es: '¡Muchas gracias! El Camino de la Costa está precioso hoy, ¡mucho ánimo con tu etapa!'
+        }
+      };
+      const r = replies[pilgrim.id] || replies.lukas;
+      return `NATIVE: ${r.native}\nTRANSLATION: ${r[currentLang] || r.pt}`;
+    }
+
+    async function sendPilgrimMessage(event) {
+      event.preventDefault();
+      const input = document.getElementById('chat-input');
+      const text = input.value.trim();
+      const pilgrim = nearbyPilgrims.find(p => p.id === activeChatPilgrimId);
+      if (!text || !pilgrim) return;
+
+      pilgrim.messages.push({ sender: 'me', text });
+      input.value = '';
+      renderChatMessages();
+
+      const container = document.getElementById('chat-messages');
+      const typingId = 'typing-indicator';
+      container.insertAdjacentHTML('beforeend', `
+        <div id="${typingId}" class="flex justify-start">
+          <div class="bg-white border border-slate-200 rounded-2xl px-3.5 py-2 text-xs text-slate-400 flex items-center gap-1.5">
+            <i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin text-camino-gold"></i>
+            <span>${pilgrim.name}...</span>
+          </div>
+        </div>
+      `);
+      lucide.createIcons();
+      container.scrollTop = container.scrollHeight;
+
+      const targetLang = i18n[currentLang].langName;
+      const prompt = `You are ${pilgrim.name}, a friendly pilgrim from ${pilgrim.country} walking the Camino Português near ${pilgrim.location}.
+The user sent: "${text}".
+Reply warmly in 1-2 short sentences in ${pilgrim.lang}, and ALSO provide a translation into ${targetLang}.
+Format STRICTLY as:
+NATIVE: <reply in ${pilgrim.lang}>
+TRANSLATION: <translation in ${targetLang}>`;
+
+      const raw = await callGeminiWithFallback(prompt, "", () => localPilgrimReplyFallback(pilgrim));
+      const nativeMatch = raw.match(/NATIVE:\s*(.+)/i);
+      const transMatch = raw.match(/TRANSLATION:\s*(.+)/i);
+
+      pilgrim.messages.push({
+        sender: 'them',
+        text: nativeMatch ? nativeMatch[1].trim() : raw,
+        translation: pilgrim.langCode === currentLang ? '' : (transMatch ? transMatch[1].trim() : '')
+      });
+
+      const el = document.getElementById(typingId);
+      if (el) el.remove();
+      renderChatMessages();
+    }
+
+    // =========================================================================
+    // 9. GUIA AI (ROUTE & 44 POUSADAS EXPERT WITH SMART LOCAL FALLBACK)
+    // =========================================================================
+    function renderGuideQuickChips() {
+      const container = document.getElementById('guide-quick-chips');
+      const chips = i18n[currentLang].quickQuestions;
+      container.innerHTML = chips.map(q => `
+        <button onclick="askQuickQuestion('${q.replace(/'/g, "\\'")}')" class="shrink-0 px-3 py-1.5 rounded-full bg-white hover:bg-blue-50 text-camino-blue border border-slate-200 text-xs font-semibold transition-all shadow-2xs">
+          ${q}
+        </button>
+      `).join('');
+    }
+
+    function renderGuideMessages() {
+      const container = document.getElementById('guide-messages');
+      const allMsgs = [{ role: 'ai', text: i18n[currentLang].guideGreeting }, ...guideHistory];
+
+      container.innerHTML = allMsgs.map(m => {
+        if (m.role === 'user') {
+          return `
+            <div class="flex justify-end">
+              <div class="max-w-[82%] bg-camino-navy text-white rounded-2xl rounded-br-sm px-3.5 py-2.5 text-sm shadow-xs">
+                ${escapeHtml(m.text)}
+              </div>
+            </div>
+          `;
+        }
+        return `
+          <div class="flex justify-start">
+            <div class="max-w-[88%] bg-white border border-slate-200/80 text-slate-800 rounded-2xl rounded-bl-sm px-3.5 py-2.5 text-sm leading-relaxed shadow-xs whitespace-pre-line">
+              ${escapeHtml(m.text)}
+            </div>
+          </div>
+        `;
+      }).join('');
+      container.scrollTop = container.scrollHeight;
+    }
+
+    function askQuickQuestion(question) {
+      document.getElementById('guide-input').value = question;
+      sendGuideMessage(new Event('submit'));
+    }
+
+    function localGuideFallback(question) {
+      const q = question.toLowerCase();
+      if (q.includes('labruja') || q.includes('rubiães') || q.includes('rubiaes')) {
+        return currentLang === 'en'
+          ? 'Stage Ponte de Lima → Rubiães is 17.4 km and features the famous Serra da Labruja climb (up to 405m at Alto da Portela Grande / Cruz dos Mortos). Tips:\n• Start early (7:00–7:30 AM) to avoid midday heat.\n• Carry at least 1.5L of water — there are few cafés on the climb.\n• Trekking poles help a lot on the rocky descent into Rubiães.\n• At the top, leave a small stone at Cruz dos Mortos as tradition!'
+          : 'A etapa Ponte de Lima → Rubiães tem 17,4 km e inclui a mítica subida da Serra da Labruja (405 m na Cruz dos Mortos). Dicas práticas:\n• Sai cedo (7h00–7h30) para evitar o calor.\n• Leva pelo menos 1,5L de água e snacks — há poucos apoios durante a subida.\n• Bastões ajudam bastante na descida em pedra até ao Albergue de São Pedro de Rubiães.\n• No topo, deixa uma pequena pedra na Cruz dos Mortos segundo a tradição!';
+      }
+      if (q.includes('costa') || q.includes('coastal')) {
+        return currentLang === 'en'
+          ? 'On the Coastal Way (Caminho da Costa), you can stay at these Pousadas de Juventude:\n• Porto (Foz do Douro)\n• Vila do Conde\n• Ofir / Esposende\n• Viana do Castelo\n• Vila Nova de Cerveira (just before crossing to Tui!)\nSwitch to "Coastal Way" in the Map tab to check live bed status.'
+          : 'No Caminho da Costa tens 5 Pousadas de Juventude perfeitamente alinhadas por etapa:\n• Porto (Foz do Douro)\n• Vila do Conde\n• Ofir / Esposende\n• Viana do Castelo\n• Vila Nova de Cerveira (mesmo antes de atravessar para Tui!)\nPodes selecionar "Caminho da Costa" no separador Mapa para ver a lotação em tempo real.';
+      }
+      if (q.includes('comer') || q.includes('eat') || q.includes('restaurante') || q.includes('ponte de lima')) {
+        return currentLang === 'en'
+          ? 'In Ponte de Lima you must try Arroz de Sarrabulho à Moda de Ponte de Lima with Rojões and local Vinho Verde Loureiro! Great spots near the Roman Bridge and Largo de Camões offer Pilgrim Menus (10€–14€), and there are plenty of bakeries opening at 7 AM for breakfast before Labruja.'
+          : 'Em Ponte de Lima não podes perder o tradicional Arroz de Sarrabulho com Rojões e um copo de Vinho Verde Loureiro da região! Na zona do Largo de Camões e junto à Ponte Romana encontras vários restaurantes com Menu do Peregrino (10€–14€) e pastelarias abertas logo às 7h antes de arrancares para a Labruja.';
+      }
+      if (q.includes('pousada') || q.includes('hostel') || q.includes('alentejo') || q.includes('algarve') || q.includes('lisboa')) {
+        return currentLang === 'en'
+          ? 'Portugal has 44 Pousadas de Juventude (Movijovem / HI) across Norte, Centro, Lisboa, Alentejo, and Algarve, starting around 14€–22€/night. Tap "Portugal Hostels" on the Map tab to filter by region and see live community bed updates!'
+          : 'Portugal conta com 44 Pousadas de Juventude (Movijovem / HI) de norte a sul (Norte, Centro, Lisboa, Alentejo e Algarve), com preços médios entre 14€ e 22€/noite. No separador Mapa, escolhe "Rede Pousadas PT" para filtrar por região ou ver apenas as que ficam no Caminho!';
+      }
+      return currentLang === 'en'
+        ? `You are currently viewing "${routeConfigs[currentRouteMode].headerName}". From Ponte de Lima to Santiago it is ~155 km (6 stages: Rubiães, Valença/Tui, Redondela, Pontevedra, Padrón, Santiago). Ask me about any stage, albergue, or Pousada de Juventude in Portugal!`
+        : `Estás a ver o modo "${routeConfigs[currentRouteMode].headerName}". Desde Ponte de Lima até Santiago são cerca de 155 km (6 etapas: Rubiães, Valença/Tui, Redondela, Pontevedra, Padrón e Santiago). Pergunta-me sobre qualquer etapa, albergue ou qualquer uma das 44 Pousadas de Juventude em Portugal!`;
+    }
+
+    async function sendGuideMessage(event) {
+      event.preventDefault();
+      const input = document.getElementById('guide-input');
+      const text = input.value.trim();
+      if (!text) return;
+
+      guideHistory.push({ role: 'user', text });
+      input.value = '';
+      renderGuideMessages();
+
+      const container = document.getElementById('guide-messages');
+      const loadingId = 'guide-loading';
+      container.insertAdjacentHTML('beforeend', `
+        <div id="${loadingId}" class="flex justify-start">
+          <div class="bg-white border border-slate-200 rounded-2xl px-3.5 py-2.5 text-xs text-slate-500 flex items-center gap-2">
+            <i data-lucide="sparkles" class="w-4 h-4 text-camino-gold animate-pulse"></i>
+            <span>Ultreia AI...</span>
+          </div>
+        </div>
+      `);
+      lucide.createIcons();
+      container.scrollTop = container.scrollHeight;
+
+      const systemPrompt = `You are Ultreia AI, an expert, warm guide for pilgrims on the Camino Português and travelers using Portugal's 44 Pousadas de Juventude (Movijovem / HI) network.
+The user currently has the map mode "${routeConfigs[currentRouteMode].headerName}" selected.
+Give accurate, concise, mobile-friendly advice (no heavy markdown asterisks) in ${i18n[currentLang].langName}.`;
+
+      const reply = await callGeminiWithFallback(text, systemPrompt, () => localGuideFallback(text));
+      guideHistory.push({ role: 'ai', text: reply });
+
+      const el = document.getElementById(loadingId);
+      if (el) el.remove();
+      renderGuideMessages();
+    }
+
+    // =========================================================================
+    // 10. UTILITIES & INIT
+    // =========================================================================
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      lucide.createIcons();
+      initMap();
+      setRouteMode('ponte_de_lima');
+      setLanguage('pt');
+      renderFeed();
+      renderPilgrimsList();
+      renderGuideQuickChips();
+      renderGuideMessages();
+    });
+  </script>
+</body>
+</html>
